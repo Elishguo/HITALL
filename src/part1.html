@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HITALL — browser test harness (PR #1 @ 827dabe)</title>
+<style>
+  :root { --cjk: "PingFang SC","PingFang TC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans CJK SC","Noto Sans CJK TC","Noto Sans SC","Source Han Sans SC"; }
+  * { box-sizing: border-box; }
+  html,body { margin:0; height:100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, var(--cjk), sans-serif; background:#0f1115; color:#e8e6e3; display:flex; min-height:100vh; }
+  #stage { flex:1; min-width:0; position:relative; overflow:auto; padding:40px;
+    background: linear-gradient(180deg,#4f86b8 0%,#7aa3c8 35%,#d9a59a 70%,#f0b08f 100%); }
+  #stage .hint { position:absolute; left:12px; bottom:8px; font-size:11px; color:rgba(0,0,0,.55); }
+  #win { position:relative; resize:both; overflow:hidden; border-radius:28px; box-shadow:0 18px 50px rgba(0,0,0,.35);
+    width:480px; height:280px; min-width:420px; min-height:250px; max-width:2400px; max-height:1800px; }
+  #win.settings { border-radius:18px; min-width:360px; min-height:480px; }
+  #bg { position:absolute; inset:0; }
+  #fire { position:absolute; inset:0; width:100%; height:100%; display:none; }
+  #frame { position:absolute; inset:0; border-radius:inherit; border:1px solid transparent; display:flex; flex-direction:column; cursor:grab; }
+  #win.settings #frame { cursor:default; }
+  .widget-body { display:flex; flex-direction:column; height:100%; width:100%; padding:2px 8px 10px 14px; }
+  .topbar { display:flex; align-items:center; height:28px; flex:none; }
+  .topbar .spacer { flex:1; }
+  .passion-mark { color:#FFF6F0; font-size:15px; font-style:italic; font-weight:700; letter-spacing:.2px; text-shadow:0 0 8px rgba(42,6,4,.8); }
+  .ib { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border:0; background:transparent; padding:0; cursor:pointer; border-radius:14px; }
+  .ib:hover { background:rgba(255,255,255,.12); }
+  .ib svg { width:18px; height:18px; }
+  .tb-text { font-size:12px; font-weight:800; padding:4px; cursor:pointer; background:none; border:0; font-family:inherit; }
+  .tb-col { font-size:13px; text-decoration:underline; text-decoration-thickness:2.4px; text-underline-offset:2px; }
+  .menu { position:absolute; top:30px; right:0; z-index:20; background:#fff; color:#161513; border-radius:6px; box-shadow:0 6px 24px rgba(0,0,0,.35); padding:6px 0; min-width:140px; text-align:left; }
+  .menu > div { padding:8px 14px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .menu > div:hover { background:#f0ece6; }
+  .menu > div.sel { background:#ece6dc; }
+  .menu .gbar { width:72px; height:16px; border-radius:8px; }
+  .face { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .lbl12 { font-size:12px; font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none; }
+  .ringbox { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .ring { position:relative; flex:none; }
+  .ring svg { position:absolute; inset:0; width:100%; height:100%; }
+  .ring .inner { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .hero { font-weight:700; line-height:1.05; letter-spacing:-0.4px; font-variant-numeric: tabular-nums; white-space:nowrap; transform-origin:center top; }
+  .fit { display:flex; justify-content:center; width:100%; overflow:visible; }
+  .money { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:0; overflow:hidden; }
+  .scope { display:flex; align-items:center; margin-top:8px; }
+  .scope span.link { font-size:12px; cursor:pointer; }
+  .settings-body { display:flex; flex-direction:column; height:100%; width:100%; padding:10px 18px 14px 18px; }
+  .s-head { display:flex; align-items:center; flex:none; }
+  .s-head h1 { flex:1; margin:0; font-size:20px; font-weight:800; }
+  .s-list { flex:1; overflow:auto; padding-bottom:8px; margin-top:4px; padding-right:4px; }
+  .s-label { font-size:13px; font-weight:700; margin-top:14px; margin-bottom:6px; }
+  .s-muted { font-size:12px; line-height:1.35; }
+  .seg { display:flex; border:1px solid #79747E; border-radius:20px; overflow:hidden; }
+  .seg button { flex:1; border:0; border-right:1px solid #79747E; background:transparent; padding:8px 4px; font-size:14px; cursor:pointer; font-family:inherit; color:inherit; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:#FFDBC4; color:#2c1a0e; }
+  .s-input { width:100%; border:0; border-bottom:1px solid #8a8580; background:transparent; font-size:16px; padding:10px 0; outline:none; font-family:inherit; color:inherit; }
+  .s-input:focus { border-bottom:2px solid #8a4b20; }
+  select.s-input option { color:#161513; }
+  .s-err { color:#B3261E; font-size:12px; margin-top:4px; }
+  .s-row { display:flex; gap:12px; }
+  .s-row > div { flex:1; min-width:0; }
+  .gpreview { height:28px; border-radius:14px; }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .presets div { width:54px; height:22px; border-radius:11px; cursor:pointer; }
+  .swatches { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .swatches div { width:22px; height:22px; border-radius:50%; cursor:pointer; }
+  .s-btn { margin-top:16px; width:100%; padding:11px; border:0; border-radius:20px; background:#8a4b20; color:#fff; font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .s-text-btn { border:0; background:none; color:#8a4b20; font-weight:600; font-size:14px; cursor:pointer; font-family:inherit; }
+  .prefix { position:relative; }
+  .prefix span { position:absolute; left:0; top:11px; font-size:16px; opacity:.8; }
+  input[type=range] { width:100%; }
+  #panel { width:410px; flex:none; background:#16181d; border-left:1px solid #2a2d35; overflow:auto; padding:14px 16px 30px; font-size:13px; max-height:100vh; }
+  #panel h2 { font-size:13px; margin:18px 0 8px; color:#ffb25a; text-transform:uppercase; letter-spacing:.06em; }
+  #panel h2:first-child { margin-top:0; }
+  #panel .banner { background:#2a1d10; border:1px solid #6b4518; color:#ffcf99; border-radius:8px; padding:8px 10px; font-size:12px; line-height:1.4; }
+  #panel button.t { background:#262a33; color:#e8e6e3; border:1px solid #3a3f4b; border-radius:6px; padding:5px 8px; margin:0 4px 6px 0; cursor:pointer; font-size:12px; }
+  #panel button.t:hover { background:#323745; }
+  #panel button.t.on { background:#6b4518; border-color:#ffb25a; }
+  #panel input[type=datetime-local] { background:#262a33; color:#e8e6e3; border:1px solid #3a3f4b; border-radius:6px; padding:4px 6px; }
+  #panel table { width:100%; border-collapse:collapse; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:11px; }
+  #panel td { padding:2px 4px; border-bottom:1px solid #22252c; vertical-align:top; word-break:break-word; }
+  #panel td:first-child { color:#9aa0aa; white-space:nowrap; }
+  #checks div { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:11px; padding:2px 0; border-bottom:1px solid #22252c; }
+  .pass { color:#7cd992; } .fail { color:#ff6b6b; font-weight:700; }
+  #simclock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:15px; color:#fff; margin:4px 0 8px; }
+  .small { font-size:11px; color:#9aa0aa; line-height:1.45; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="win">
+    <div id="bg"></div>
+    <canvas id="fire"></canvas>
+    <div id="frame"></div>
+  </div>
+  <div class="hint">Drag the widget's bottom-right corner to resize (min 420×250 = WindowMetrics.widgetMin; settings view min 360×480).</div>
+</div>
+
+<div id="panel">
+  <h2>Test panel</h2>
+  <div class="banner">This panel is not part of the app. The page ports the Dart logic of HITALL PR #1 (branch <b>cursor/canada-holidays-bfbd</b>, head 827dabe) to JavaScript so you can try it in a browser. Holiday data is the bundled <code>assets/holidays/holidays.json</code>. Settings stay in this browser's localStorage, like the app's local settings.json.</div>
+
+  <h2>Simulated time</h2>
+  <div id="simclock">—</div>
+  <div>
+    <button class="t" id="btnLive">Live (real time)</button>
+    <input type="datetime-local" id="dt" step="1"> <button class="t" id="btnSet">Set</button>
+  </div>
+  <div style="margin-top:6px">Speed:
+    <button class="t sp" data-s="1">1×</button><button class="t sp" data-s="60">60×</button><button class="t sp" data-s="3600">3600×</button>
+    <button class="t" id="btnPause">Pause</button>
+  </div>
+  <div style="margin-top:6px" id="jumps"></div>
+  <div class="small">Jumps marked ⚑ also switch and save the region, so the scenario shows on the widget.</div>
+  <div style="margin-top:6px"><label><input type="checkbox" id="reduce"> Reduce motion (holds the fire still, like MediaQuery.disableAnimations)</label></div>
+
+  <h2>Profile shortcuts</h2>
+  <button class="t" id="btnDemo">Fill demo: HK, 28000, 21.75, 09:00–18:00</button>
+  <button class="t" id="btnReset">Reset to first run</button>
+
+  <h2>Debug readout</h2>
+  <table id="debug"></table>
+
+  <h2>Self-checks <span id="checkSummary"></span></h2>
+  <div id="checks"></div>
+
+  <h2>Notes</h2>
+  <div class="small">
+    • The widget uses the code's dark "island glass" (WidgetFrame glass:true → IslandGlass #161513 with light text). The white Simple panel is the Settings page (WidgetFrame without glass). This follows the Dart code.<br>
+    • Opacity is the slider on the Settings page (0.4–1.0). It is not in the widget's top bar.<br>
+    • The pin is visual only (a browser can't keep a window on top). Window dragging and the tray menu are not simulated.<br>
+    • The Passion fire is a WebGL port of <code>shaders/edge_fire.frag</code>. Without WebGL it falls back to the code's own fallback colour 0xE0B41E08.
+  </div>
+</div>
+
+<script type="application/json" id="holidays-json">__HOLIDAYS__</script>

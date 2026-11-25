@@ -1,0 +1,163 @@
+<script>
+"use strict";
+/* ===== Test panel ===== */
+const fmtLocal = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+const WD = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function renderDebug() {
+  const t = now(); const cal = LIB[S.region]; const date = CivilDate.fromDate(t);
+  document.getElementById('simclock').textContent = fmtLocal(t) + ' ' + WD[date.weekday] + (CLK.live && CLK.speed === 1 && !CLK.paused ? '  (live)' : `  (simulated ${CLK.speed}×${CLK.paused ? ', paused' : ''})`);
+  let e = null, err = null; try { e = earningsAt(t); } catch (x) { err = x.message; }
+  const wd = workdayClock({ now: t, startMinutes: S.startMinutes, endMinutes: S.endMinutes, calendar: cal });
+  const wk = weekendCountdown({ now: t, endMinutes: S.endMinutes });
+  const hl = holidayLine({ now: t, calendar: cal });
+  const span = cal.spanOn(date);
+  const rows = [
+    ['region', `${S.region} (${REGIONS[S.region].code} ${REGIONS[S.region].symbol})`],
+    ['configured', String(S.configured) + (showingSettings ? ' · settings open' : '')],
+    ['salary / divisor', `${S.monthlySalary} / ${S.workDaysPerMonth}`],
+    ['shift', `${formatClock(S.startMinutes)}–${formatClock(S.endMinutes)} (${(S.endMinutes - S.startMinutes) / 60} h, lunch included)`],
+    ['is-workday', String(cal.isWorkday(date)) + (cal.isMakeupWorkday(date) ? ' (调休 makeup workday)' : '') + (cal.isPublicHoliday(date) ? ' (public holiday: ' + nameFor(span, 'en') + ')' : '') + (date.isWeekend ? ' (weekend)' : '')],
+    ['daily wage', e ? `${e.dailyWage.toFixed(6)}  [exact ${e.dailyWage}]` : (err || '— (not configured)')],
+    ['hourly wage', e ? e.hourlyWage.toFixed(6) : '—'],
+    ['completed workdays', e ? `${e.completedWorkdays} (this month, before today)` : '—'],
+    ['today (raw → shown)', e ? `${e.today.toFixed(6)} → ${roundMoneyStr(e.today)}` : '—'],
+    ['this month (raw → shown)', e ? `${e.month.toFixed(6)} → ${roundMoneyStr(e.month)}` : '—'],
+    ['workday clock', `${wd.phase}, worked=${wd.worked.toFixed(6)}, remaining=${formatCountdown(wd.remaining, { dayUnit: 'd' })}`],
+    ['weekend', wk.isWeekend ? 'isWeekend=true' : `counting ${formatCountdown(wk.remaining, { dayUnit: 'd' })} to Fri ${formatClock(S.endMinutes)}`],
+    ['holiday line', hl.kind === 'none' ? 'none' : hl.kind === 'today' ? `today: ${hl.span.id}` : `${hl.span.id} from ${hl.span.start.iso} (in ${formatHolidayCountdown(hl.remaining, { dayUnit: 'd', hourUnit: 'h' })})`],
+    ['theme / face / view', `${S.theme} / ${S.face} / ${S.earningsView}`],
+    ['opacity / pinned / lang', `${S.opacity.toFixed(2)} / ${S.alwaysOnTop} / ${S.language}`],
+    ['gradient', `${hex(S.gradientStart)} → ${hex(S.gradientEnd)}`],
+    ['window size', `${win.offsetWidth}×${win.offsetHeight}`],
+    ['fire shader', fire.ok ? 'WebGL port active' : 'fallback colour (' + fire.error + ')'],
+  ];
+  document.getElementById('debug').innerHTML = rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
+}
+const JUMPS = [
+  ['Mon 08:59', [2026, 11, 23, 8, 59]],
+  ['Wed 13:30', [2026, 11, 25, 13, 30]],
+  ['Fri 17:59', [2026, 11, 27, 17, 59]],
+  ['Fri 18:01', [2026, 11, 27, 18, 1]],
+  ['Sat 12:00', [2026, 11, 28, 12, 0]],
+  ['⚑ UK bank holiday (Mon 28 Dec 2026, Boxing Day substitute)', [2026, 12, 28, 10, 0], 'gb-eng'],
+  ['⚑ China 调休 makeup workday (Sun 31 Jan 2027 10:30)', [2027, 1, 31, 10, 30], 'cn'],
+  ['⚑ Canada Day (Thu 1 Jul 2027)', [2027, 7, 1, 11, 0], 'ca'],
+  ['⚑ HK Thu 19 Nov 2026 08:00 (spec check)', [2026, 11, 19, 8, 0], 'hk'],
+];
+function buildJumps() {
+  const box = document.getElementById('jumps');
+  box.innerHTML = JUMPS.map((j, i) => `<button class="t" data-j="${i}">${esc(j[0])}</button>`).join('');
+  box.querySelectorAll('[data-j]').forEach(b => b.onclick = () => {
+    const j = JUMPS[+b.dataset.j]; const [y, m, d, h, mi] = j[1];
+    if (j[2]) { S.region = j[2]; save(); form = null; }
+    setSim(new Date(y, m - 1, d, h, mi, 0).getTime()); render();
+  });
+}
+function refreshAll() {
+  document.querySelectorAll('.sp').forEach(b => b.classList.toggle('on', +b.dataset.s === CLK.speed));
+  document.getElementById('btnLive').classList.toggle('on', CLK.live && CLK.speed === 1 && !CLK.paused);
+  document.getElementById('btnPause').classList.toggle('on', CLK.paused);
+  const t = now(); document.getElementById('dt').value = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()) + 'T' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + ':' + pad2(t.getSeconds());
+  tickWidget(); renderDebug();
+}
+document.getElementById('btnLive').onclick = () => { CLK.live = true; CLK.speed = 1; CLK.paused = false; refreshAll(); };
+document.getElementById('btnSet').onclick = () => { const v = document.getElementById('dt').value; if (v) setSim(new Date(v).getTime()); };
+document.querySelectorAll('.sp').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
+document.getElementById('btnPause').onclick = () => { const cur = now().getTime(); CLK.live = false; CLK.base = cur; CLK.t0 = performance.now(); CLK.paused = !CLK.paused; refreshAll(); };
+document.getElementById('reduce').checked = reduceMotion;
+document.getElementById('reduce').onchange = e => { reduceMotion = e.target.checked; };
+document.getElementById('btnDemo').onclick = () => { Object.assign(S, { configured: true, region: 'hk', monthlySalary: '28000', workDaysPerMonth: '21.75', startMinutes: 540, endMinutes: 1080 }); save(); showingSettings = false; form = null; render(); };
+document.getElementById('btnReset').onclick = () => { localStorage.removeItem(STORE_KEY); S = defaults(); showingSettings = true; form = null; lastMode = null; render(); };
+
+/* ===== Self-checks: ported from test/hitall_logic_test.dart, plus the HK case from the brief ===== */
+function runChecks() {
+  const results = [];
+  const check = (name, got, want) => results.push({ name, pass: String(got) === String(want), got, want });
+  const D = (y, m, d, h = 0, mi = 0, s = 0) => new Date(y, m - 1, d, h, mi, s);
+  const earn = (salary, cal, t, days = '21.75') => computeEarnings({ monthlySalary: R.dec(salary), workDaysPerMonth: R.dec(days), startMinutes: 540, endMinutes: 1080, now: t, calendar: LIB[cal] });
+  const sec = ms => ms / 1000;
+  const hk = earn('28000', 'hk', D(2026, 11, 19, 8));
+  check('HK 28000 · Thu 2026-11-19 08:00 · today', roundMoneyStr(hk.today), '0.00');
+  check('HK 28000 · 2026-11-19 · finished Nov workdays', hk.completedWorkdays, 13);
+  check('HK 28000 · 2026-11-19 08:00 · this month', roundMoneyStr(hk.month), '16735.63');
+  check('HK 28000 · shown as', formatMoney(hk.month, { locale: 'en_GB', symbol: 'HK$' }), 'HK$16,735.63');
+  check('HK 28000 · 2026-11-19 18:00 · this month', roundMoneyStr(earn('28000', 'hk', D(2026, 11, 19, 18)).month), '18022.99');
+  const e1 = earn('21750', 'gb-eng', D(2026, 11, 18, 8, 59, 59)); check('ENG 08:59:59 today = 0, workday', `${e1.today}/${e1.isWorkday}`, '0/true');
+  const e2 = earn('21750', 'gb-eng', D(2026, 11, 18, 9, 0, 1)); check('ENG daily = 1000 (21750 / 21.75)', e2.dailyWage.toString(), '1000');
+  check('ENG 09:00:01 today = 1000/32400 → 0.03', `${e2.today}/${roundMoneyStr(e2.today)}`, '5/162/0.03');
+  const e3 = earn('21750', 'gb-eng', D(2026, 11, 18, 10, 30)); check('ENG 10:30 today 166.67, completed 12', `${roundMoneyStr(e3.today)}/${e3.completedWorkdays}`, '166.67/12');
+  const e4 = earn('21750', 'gb-eng', D(2026, 11, 18, 18)); check('ENG 18:00 today frozen 1000, month 13000', `${e4.today}/${e4.month}`, '1000/13000');
+  check('ENG 23:59 still frozen at 1000', earn('21750', 'gb-eng', D(2026, 11, 18, 23, 59)).today.toString(), '1000');
+  const e5 = earn('21750', 'gb-eng', D(2026, 11, 21, 12)); check('ENG Saturday: today 0, not workday', `${e5.today}/${e5.isWorkday}`, '0/false');
+  const e6 = earn('21750', 'gb-eng', D(2026, 8, 31, 12)); check('ENG 2026-08-31 bank holiday: 0, not workday', `${e6.today}/${e6.isWorkday}`, '0/false');
+  check('CN 2026-01-02 holiday Friday: today 0', earn('21750', 'cn', D(2026, 1, 2, 12)).today.toString(), '0');
+  const e7 = earn('21750', 'cn', D(2026, 1, 4, 12)); check('CN 2026-01-04 makeup Sunday: workday, 1000/3, completed 0', `${e7.isWorkday}/${e7.today}/${e7.completedWorkdays}`, 'true/1000/3/0');
+  const e8 = earn('21750', 'cn', D(2026, 10, 12, 8)); check('CN 2026-10-12: completed 3 (incl. Sat 10-10 makeup), month 3000', `${e8.completedWorkdays}/${e8.month}`, '3/3000');
+  const e9 = earn('21750', 'cn', D(2026, 10, 10, 10)); check('CN 2026-10-10 makeup Saturday: workday, completed 2, month 2000+1000/9', `${e9.isWorkday}/${e9.completedWorkdays}/${e9.month}`, 'true/2/19000/9');
+  check('SCT 2026-04-06 is a workday; ENG is a bank holiday', `${earn('21750', 'gb-sct', D(2026, 4, 6, 12)).isWorkday}/${earn('21750', 'gb-eng', D(2026, 4, 6, 12)).today}`, 'true/0');
+  const e10 = earn('21750', 'gb-eng', D(2027, 1, 4, 10)); check('ENG 2027-01-04: completed 0, today 1000/9', `${e10.completedWorkdays}/${e10.today}`, '0/1000/9');
+  const e11 = earn('10000', 'gb-eng', D(2026, 11, 18, 8)); check('21.75 is only the divisor: 10000 → 459.77/day; month = daily × completed', `${roundMoneyStr(e11.dailyWage)}/${e11.month.eq(e11.dailyWage.mul(R.int(e11.completedWorkdays)))}`, '459.77/true');
+  check('CA 2026-07-01 Canada Day is not a workday', earn('21750', 'ca', D(2026, 7, 1, 12)).isWorkday, false);
+  const wk = (y, m, d, h, mi = 0, s = 0) => weekendCountdown({ now: D(y, m, d, h, mi, s), endMinutes: 1080 });
+  check('Fri 17:59:59 → 1 s to the weekend', sec(wk(2026, 11, 20, 17, 59, 59).remaining), 1);
+  check('Fri 18:00 / Sat 12:00 / Sun 23:59:59 are weekend', [wk(2026, 11, 20, 18).isWeekend, wk(2026, 11, 21, 12).isWeekend, wk(2026, 11, 22, 23, 59, 59).isWeekend].join(), 'true,true,true');
+  check('Mon 00:00 → 4d 18:00:00', formatCountdown(wk(2026, 11, 23, 0).remaining, { dayUnit: 'd' }), '4d 18:00:00');
+  check('Thu 17:00 → 1d 01:00:00', formatCountdown(wk(2026, 11, 19, 17).remaining, { dayUnit: 'd' }), '1d 01:00:00');
+  check('Holiday Friday 2026-01-02 12:00 still counts 6 h', sec(wk(2026, 1, 2, 12).remaining), 21600);
+  const wc = (t, cal = 'gb-eng') => workdayClock({ now: t, startMinutes: 540, endMinutes: 1080, calendar: LIB[cal] });
+  const w1 = wc(D(2026, 11, 18, 8, 59)); check('Ring 08:59: before, 0%, 9 h left', `${w1.phase}/${w1.worked}/${sec(w1.remaining)}`, 'before/0/32400');
+  const w2 = wc(D(2026, 11, 18, 13, 30)); check('Ring 13:30: during, 50%, 04:30:00 left', `${w2.phase}/${Math.round(w2.worked * 100)}%/${formatCountdown(w2.remaining, { dayUnit: 'd' })}`, 'during/50%/04:30:00');
+  const w3 = wc(D(2026, 11, 18, 18)); check('Ring 18:00: after, 100%', `${w3.phase}/${w3.worked}`, 'after/1');
+  const w4 = wc(D(2026, 11, 21, 12)); check('Ring Saturday: off, no progress', `${w4.phase}/${w4.worked}/${w4.remaining}`, 'off/0/0');
+  check('Ring bank holiday: off', wc(D(2026, 8, 31, 12)).phase, 'off');
+  const w5 = wc(D(2026, 1, 4, 12), 'cn'); check('Ring CN makeup Sunday: during, 33%, 6 h left', `${w5.phase}/${Math.round(w5.worked * 100)}%/${sec(w5.remaining)}`, 'during/33%/21600');
+  const h1 = holidayLine({ now: D(2026, 2, 14, 12), calendar: LIB.cn }); check('CN 2026-02-14 (makeup day) → next 春节 02-15…02-23', `${h1.kind}/${h1.span.start.iso}/${h1.span.end.iso}/${nameFor(h1.span, 'zh')}/${nameFor(h1.span, 'zh_Hant')}`, 'upcoming/2026-02-15/2026-02-23/春节/春節');
+  const h2 = holidayLine({ now: D(2026, 2, 16, 9), calendar: LIB.cn }); check('CN 2026-02-16: today is cn-2026-spring', `${h2.kind}/${h2.span.id}`, 'today/cn-2026-spring');
+  const h3 = holidayLine({ now: D(2026, 11, 19, 8), calendar: LIB['gb-eng'] }); check('ENG 2026-11-19 → Christmas Day 2026-12-25', `${h3.span.start.iso}/${nameFor(h3.span, 'en')}`, '2026-12-25/Christmas Day');
+  const h4 = holidayLine({ now: D(2027, 12, 27, 10), calendar: LIB['gb-eng'] }); check('ENG 2027-12-27: today is Christmas Day (substitute)', `${h4.kind}/${nameFor(h4.span, 'en')}`, 'today/Christmas Day');
+  const h5 = holidayLine({ now: D(2026, 12, 26, 12), calendar: LIB['gb-eng'] }); check('ENG 2026-12-26 → Boxing Day 2026-12-28 (separate span)', `${h5.span.start.iso}/${nameFor(h5.span, 'en')}`, '2026-12-28/Boxing Day');
+  check('formatMoney £166.67 / £12,333.00 / ¥111.11', [formatMoney(R.int(500).div(R.int(3)), { locale: 'en_GB', symbol: '£' }), formatMoney(R.int(12333), { locale: 'en_GB', symbol: '£' }), formatMoney(R.int(1000).div(R.int(9)), { locale: 'zh_CN', symbol: '¥' })].join(' '), '£166.67 £12,333.00 ¥111.11');
+  check('roundMoney is half-up on exact decimals: 0.005 → 0.01, 2.675 → 2.68', `${roundMoneyStr(R.dec('0.005'))}/${roundMoneyStr(R.dec('2.675'))}`, '0.01/2.68');
+  const ca = LIB.ca;
+  check('Canada: no makeup days, CAD CA$, 10 holidays', `${ca.makeupWorkdays.size}/${REGIONS.ca.code}/${REGIONS.ca.symbol}/${ca.holidays.size}`, '0/CAD/CA$/10');
+  check('Canada: Good Friday 2026-04-03 is a holiday', ca.isPublicHoliday(CivilDate.parse('2026-04-03')), true);
+  check('Canada: province-only days are not holidays', ['2026-02-16', '2026-05-18', '2026-06-24', '2026-08-03', '2026-09-30', '2026-10-12', '2026-11-11', '2026-12-26', '2027-12-27'].some(d => ca.isPublicHoliday(CivilDate.parse(d))), false);
+  check('ENG/SCT differ on 2026-04-06 and 2026-06-15', [LIB['gb-eng'].isPublicHoliday(CivilDate.parse('2026-04-06')), LIB['gb-sct'].isPublicHoliday(CivilDate.parse('2026-04-06')), LIB['gb-sct'].isPublicHoliday(CivilDate.parse('2026-06-15')), LIB['gb-eng'].isPublicHoliday(CivilDate.parse('2026-06-15'))].join(), 'true,false,true,false');
+  check('All dates are 2026/2027; holidays ∩ makeup days = ∅', Object.values(LIB).every(c => [...c.holidays].every(d => /^202[67]-/.test(d)) && [...c.makeupWorkdays].every(d => !c.holidays.has(d))), true);
+  check('parseUserDecimal "3,500.00" | "3500,50" | "3,500" | "0"', [parseUserDecimal('3,500.00').text, parseUserDecimal('3500,50').text, parseUserDecimal('3,500').text, parseUserDecimal('0').valid].join('|'), '3500.00|3500.50|3500|false');
+  check('parseClock "9:05" / "24:00"', `${parseClock('9:05')}/${parseClock('24:00')}`, '545/null');
+  const passN = results.filter(r => r.pass).length;
+  document.getElementById('checkSummary').innerHTML = `<span class="${passN === results.length ? 'pass' : 'fail'}">${passN}/${results.length} pass</span>`;
+  document.getElementById('checks').innerHTML = results.map(r => `<div class="${r.pass ? 'pass' : 'fail'}">${r.pass ? '✔' : '✘'} ${esc(r.name)}${r.pass ? '' : ` — got ${esc(r.got)}, want ${esc(r.want)}`}</div>`).join('');
+  window.__HITALL_CHECKS__ = results;
+  return results;
+}
+
+/* ===== Boot ===== */
+buildJumps();
+runChecks();
+// URL hooks (handy for screenshots): ?reset=1 ?demo=1&region=hk ?t=2026-11-25T13:30:00&pause=1 ?theme=passion ?face=money ?view=month ?lang=zh ?settings=1
+(function urlHooks() {
+  const q = new URLSearchParams(location.search);
+  if (!q.toString()) return;
+  if (q.get('reset')) { localStorage.removeItem(STORE_KEY); S = defaults(); showingSettings = true; }
+  if (q.get('demo')) { Object.assign(S, { configured: true, region: q.get('region') || 'hk', monthlySalary: '28000', workDaysPerMonth: '21.75', startMinutes: 540, endMinutes: 1080 }); showingSettings = false; }
+  if (q.get('theme')) S.theme = q.get('theme');
+  if (q.get('face')) S.face = q.get('face');
+  if (q.get('view')) S.earningsView = q.get('view');
+  if (q.get('lang')) S.language = q.get('lang');
+  if (q.get('settings')) showingSettings = true;
+  if (q.get('t')) { CLK.live = false; CLK.base = new Date(q.get('t')).getTime(); CLK.t0 = performance.now(); CLK.paused = !!q.get('pause'); }
+  save();
+})();
+render();
+refreshAll();
+requestAnimationFrame(loop);
+let lastSec = -1;
+setInterval(() => {
+  const t = now(); const s = Math.floor(t.getTime() / 1000);
+  if (!(CLK.live && CLK.speed === 1) || s !== lastSec) { lastSec = s; tickWidget(); renderDebug(); }
+}, 100);
+</script>
+</body>
+</html>

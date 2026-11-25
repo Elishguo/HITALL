@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HITALL</title>
+<style>
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Helvetica Neue", "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+    --accent: #0A84FF; --r: 22px;
+    --fg: #1D1D1F; --muted: rgba(29,29,31,.52); --faint: rgba(29,29,31,.30); --track: rgba(0,0,0,.07); --hair: rgba(0,0,0,.08);
+    --halo: none; --chip: rgba(118,118,128,.12); --pop: rgba(255,255,255,.92); --popfg: #1D1D1F;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; font-family:var(--font); -webkit-font-smoothing:antialiased; user-select:none; -webkit-user-select:none; }
+  input, select, textarea { user-select:text; -webkit-user-select:text; font-family:var(--font); }
+  #win { position:fixed; inset:0; border-radius:var(--r); overflow:hidden; color:var(--fg); }
+  #bg { position:absolute; inset:0; transition: background-color .35s ease; }
+  #bg::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 45%); pointer-events:none; }
+  #win.light #bg::after { background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 50%); }
+  /* pointer highlight: a huge, feathered light + a soft diagonal glass sheen + a thin rim light, all eased (no visible edge) */
+  #vig { z-index:1; background: radial-gradient(ellipse calc(var(--gw, 480px) * 1.25) calc(var(--gh, 360px) * 1.25) at var(--mx, 50%) var(--my, 0%), var(--vstops, transparent 0%, transparent 100%)); }
+  #glow, #spec, #rim, #vig { position:absolute; inset:0; pointer-events:none; opacity:0; transition: opacity .3s ease; will-change: opacity, background; }
+  #glow { z-index:1; background: radial-gradient(ellipse var(--gw, 800px) var(--gh, 560px) at var(--mx, 50%) var(--my, 0%), var(--gstops, transparent 0%, transparent 100%)); }
+  #spec { z-index:2; background: linear-gradient(var(--ang, 115deg), var(--bstops, transparent 0%, transparent 100%)); }
+  #rim { z-index:6; border-radius:inherit; padding:1px;
+    background: radial-gradient(ellipse calc(var(--gw, 480px) * .8) calc(var(--gh, 360px) * .8) at var(--mx, 50%) var(--my, 0%), var(--rstops, transparent 0%, transparent 100%));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  #frame { z-index:3; }
+  #win.lit #glow, #win.lit #spec, #win.lit #rim, #win.lit #vig { opacity:1; }
+  #win.lit .chrome > * { opacity:1; }
+  #win.settings #glow, #win.settings #spec, #win.settings #rim, #win.settings #vig { display:none; }
+  #hair { position:absolute; inset:0; border-radius:inherit; box-shadow: inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(255,255,255,.06); pointer-events:none; z-index:5; }
+  #frame { position:absolute; inset:0; }
+  #grip { position:absolute; right:3px; bottom:3px; width:16px; height:16px; cursor:nwse-resize; z-index:40; }
+  /* ---------- chrome (hover) ---------- */
+  .chrome { position:absolute; top:8px; right:10px; display:flex; align-items:center; gap:1px; z-index:20; }
+  .chrome > * { opacity:0; transition: opacity .22s ease, background-color .15s ease; }
+  #win:hover .chrome > *, #win.show-chrome .chrome > *, .chrome > .pinned, .chrome > .open { opacity:1; }
+  .ib { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border:0; background:transparent; padding:0; cursor:default; border-radius:7px; color:var(--muted); font:600 11px/1 var(--font); letter-spacing:.02em; }
+  .ib { transition: opacity .22s ease, background-color .18s ease, color .18s ease, transform .18s cubic-bezier(.2,.8,.2,1); }
+  .ib svg { transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .ib:hover, .ib.open { background:var(--chip); color:var(--fg); }
+  .ib:hover svg { transform: scale(1.08); }
+  .ib:active { transform: scale(.9); }
+  button:focus-visible { outline:2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset:1px; }
+  .segc button:not(.on):hover { background: color-mix(in srgb, var(--chip) 60%, transparent); }
+  .scope span:not(.on):hover { color:var(--fg); }
+  .save:hover { filter:brightness(1.07); } .done:hover { opacity:.75; }
+  .ib .fi { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .ib svg { width:15px; height:15px; }
+  .ib.pinned { color:var(--accent); }
+  .ib .dot { width:12px; height:12px; border-radius:50%; box-shadow: inset 0 0 0 1px var(--hair); }
+  /* traffic lights: neutral grey (inactive macOS style) with visible glyphs; colour on group hover */
+  .lights { position:absolute; top:9px; left:10px; z-index:21; display:flex; gap:7px; opacity:0; transition: opacity .22s ease; }
+  .lights.inline { position:static; opacity:1; flex:none; margin-right:4px; }
+  #win:hover .lights, #win.show-chrome .lights, #win.lit .lights { opacity:1; }
+  .tl { width:13px; height:13px; border-radius:50%; border:0; padding:0; display:flex; align-items:center; justify-content:center; cursor:default;
+    background:#D4D4D8; color:rgba(0,0,0,.50); box-shadow: inset 0 0 0 0.5px rgba(0,0,0,.14); transition: background-color .16s ease, color .16s ease, filter .12s ease, transform .12s ease; }
+  #win:not(.light) .tl { background:rgba(255,255,255,.26); color:rgba(255,255,255,.78); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.10); }
+  .tl svg { width:8px; height:8px; }
+  .lights:hover .tl-close, #win:not(.light) .lights:hover .tl-close { background:#FF5F57; color:#4D0000; }
+  .lights:hover .tl-minimize, #win:not(.light) .lights:hover .tl-minimize { background:#FEBC2E; color:#985700; }
+  .lights:hover .tl-zoom, #win:not(.light) .lights:hover .tl-zoom { background:#28C840; color:#006500; }
+  .tl:active { filter:brightness(.82); transform:scale(.94); }
+  #win.narrow .chrome #tbLang, #win.narrow .chrome #tbCol { display:none; }
+  #win.compact .chrome { top:6px; right:6px; gap:0; }
+  #win.compact .ib { width:21px; height:21px; }
+  #win.compact .ib svg { width:13px; height:13px; }
+  #win.compact .lights { top:10px; left:9px; gap:6px; }
+  .pop { position:fixed; top:36px; right:8px; z-index:50; min-width:150px; max-width:calc(100vw - 16px); max-height:calc(100vh - 44px); overflow:auto; background:var(--pop); color:var(--popfg); border-radius:12px; padding:8px; backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,.12), 0 8px 28px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.08); animation: pop .16s ease-out; }
+  @keyframes pop { from { opacity:0; transform: translateY(-4px) scale(.98); } to { opacity:1; transform:none; } }
+  .pop .item { padding:6px 10px; border-radius:7px; font-size:13px; cursor:default; display:flex; justify-content:space-between; gap:12px; }
+  .pop .item:hover { background:var(--accent); color:#fff; }
+  .pop .item .ck { opacity:.9; }
+  .pop .sec { font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; opacity:.5; margin:4px 4px 6px; }
+  .sw { display:grid; grid-template-columns: repeat(5, 22px); gap:8px; padding:0 4px 6px; }
+  .sw div, .swatch { width:22px; height:22px; border-radius:50%; cursor:default; box-shadow: inset 0 0 0 1px rgba(128,128,140,.35); position:relative; transition: transform .12s ease; }
+  .sw div:hover, .swatch:hover { transform: scale(1.08); }
+  .sw div.on::after, .swatch.on::after { content:""; position:absolute; inset:-4px; border-radius:50%; box-shadow: 0 0 0 2px var(--accent); }
+  .gp { display:grid; grid-template-columns: repeat(5, 22px); gap:8px; padding:0 4px 4px; }
+  .gp div { width:22px; height:22px; border-radius:50%; position:relative; cursor:default; }
+  .gp div.on::after { content:""; position:absolute; inset:-4px; border-radius:50%; box-shadow:0 0 0 2px var(--accent); }
+  /* ---------- faces ---------- */
+  .face { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; text-shadow: var(--halo); }
+  .cap { font-weight:600; letter-spacing:.11em; text-transform:uppercase; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; text-align:center; transition: opacity .25s; }
+  :lang(zh) .cap { letter-spacing:.08em; }
+  .num { font-weight:300; font-variant-numeric: tabular-nums; letter-spacing:-0.025em; line-height:1; white-space:nowrap; color:var(--fg); font-feature-settings: "tnum" 1, "ss01" 1; }
+  .num .cur { font-size:.34em; font-weight:400; letter-spacing:0; margin-right:.14em; vertical-align: 1.1em; color:var(--muted); }
+  .word { font-weight:300; letter-spacing:-0.01em; }
+  .center { flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; position:relative; }
+  .ring { position:relative; flex:none; }
+  .ring svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .ring .in { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .pct { font-variant-numeric: tabular-nums; color:var(--muted); font-weight:500; letter-spacing:.02em; }
+  .bar { position:absolute; left:16px; right:16px; bottom:12px; height:3px; border-radius:2px; background:var(--track); overflow:hidden; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; transition: width .6s ease; }
+  .scope { display:flex; align-items:center; gap:2px; background:var(--chip); border-radius:8px; padding:2px; transition: opacity .25s; }
+  .scope span { font-size:11px; padding:3px 9px; border-radius:6px; color:var(--muted); cursor:default; font-weight:500; }
+  .scope span.on { background:var(--seg-on, #fff); color:var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.10), 0 0 0 0.5px rgba(0,0,0,.04); }
+  #win.compact .hide-compact { display:none !important; }
+  #win.compact .scope { opacity:0; }
+  #win.compact:hover .scope { opacity:1; }
+  /* ---------- settings ---------- */
+  .settings { position:absolute; inset:0; overflow:auto; padding:0 16px 18px; background:var(--sbg); color:var(--fg); }
+  .s-head { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; padding:14px 0 10px 2px; background:var(--sbg); }
+  .s-head h1 { flex:1; margin:0; font-size:17px; font-weight:600; letter-spacing:-0.01em; }
+  .done { border:0; background:transparent; color:var(--accent); font:600 14px var(--font); cursor:default; padding:4px 2px; }
+  .lead { font-size:12px; color:var(--muted); line-height:1.45; margin:0 4px 4px; }
+  .gt { font-size:10.5px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:18px 6px 6px; }
+  .card { background:var(--card); border-radius:12px; padding:0 14px; box-shadow: 0 0 0 0.5px var(--hair), 0 1px 2px rgba(0,0,0,.04); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:7px 0; border-bottom:0.5px solid var(--hair); font-size:13px; }
+  .row:last-child { border-bottom:0; }
+  .row.col { flex-direction:column; align-items:stretch; gap:10px; padding:11px 0 12px; }
+  .row > label, .row > .lbl { color:var(--fg); white-space:nowrap; }
+  .val { color:var(--muted); font-weight:500; }
+  .field { border:0; background:var(--chip); color:var(--fg); border-radius:7px; padding:6px 9px; font-size:13px; outline:none; text-align:right; width:120px; font-variant-numeric: tabular-nums; transition: box-shadow .15s; }
+  .field:focus { box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .field.err { box-shadow:0 0 0 1.5px #FF3B30; }
+  .money-field { display:flex; align-items:center; gap:6px; }
+  .money-field span { color:var(--muted); font-size:13px; }
+  .times { display:flex; align-items:center; gap:6px; color:var(--muted); }
+  .times .field { width:64px; text-align:center; }
+  select.field { appearance:none; -webkit-appearance:none; text-align:left; width:auto; min-width:150px; padding-right:26px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 12px center, right 8px center; background-size:4px 4px; background-repeat:no-repeat; }
+  .segc { display:inline-flex; background:var(--chip); border-radius:8px; padding:2px; gap:2px; }
+  .segc button { border:0; background:transparent; color:var(--fg); font:500 12px var(--font); padding:4px 10px; border-radius:6px; cursor:default; transition: background-color .15s, box-shadow .15s; }
+  .segc button.on { background:var(--seg-on, #fff); box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 0.5px rgba(0,0,0,.04); }
+  .swrow { display:flex; flex-wrap:wrap; gap:10px; padding:2px 2px 0; }
+  .gbar { height:6px; border-radius:3px; }
+  .sub { font-size:11px; color:var(--muted); margin-bottom:-2px; }
+  .note { font-size:11.5px; color:var(--muted); line-height:1.45; margin:7px 6px 0; }
+  .err-t { font-size:11.5px; color:#FF3B30; margin:6px 6px 0; }
+  input[type=range] { width:100%; accent-color: var(--accent); }
+  .save { margin-top:18px; width:100%; height:38px; border:0; border-radius:10px; background:var(--accent); color:#fff; font:600 13.5px var(--font); cursor:default; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .save:active { filter:brightness(.92); }
+  .foot { text-align:center; font-size:11px; color:var(--faint); margin-top:10px; }
+  /* ---------- fortune draw (抽签) ---------- */
+  .fort { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .fback { position:absolute; top:8px; right:10px; z-index:22; border:0; background:var(--chip); color:var(--fg); font:500 11.5px/1 var(--font); padding:5px 10px 5px 8px; border-radius:999px; cursor:default; display:flex; align-items:center; gap:3px; transition: background-color .18s, transform .18s; }
+  .fback:hover { background: color-mix(in srgb, var(--chip) 100%, var(--fg) 8%); }
+  .fback:active { transform:scale(.94); }
+  .fback svg { width:9px; height:9px; }
+  .tubewrap { position:relative; cursor:default; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .35s ease, filter .35s ease; -webkit-tap-highlight-color: transparent; }
+  .tubewrap:hover { transform: translateY(-2px); }
+  .tubewrap:active { transform: scale(.98); }
+  .tubewrap svg { display:block; width:100%; height:100%; overflow:visible; }
+  .tubewrap .tg { transform-box: view-box; transform-origin: 50px 142px; }
+  .tubewrap .stk { transform-box: view-box; }
+  .tubewrap.shaking .tg { animation: shake 1s cubic-bezier(.36,.07,.19,.97) both; }
+  .tubewrap.shaking .stk { animation: jig .09s ease-in-out infinite alternate; animation-delay: var(--d); }
+  @keyframes shake {
+    0% { transform: rotate(0); } 8% { transform: rotate(-10deg) translateX(-1px); } 20% { transform: rotate(9deg) translateX(1px); }
+    32% { transform: rotate(-8deg); } 44% { transform: rotate(7deg); } 56% { transform: rotate(-5deg); } 68% { transform: rotate(4deg); }
+    80% { transform: rotate(-2deg); } 90% { transform: rotate(1deg); } 100% { transform: rotate(0); } }
+  @keyframes jig { from { transform: translateY(0); } to { transform: translateY(-2.4px); } }
+  .tubewrap .drawn { transform-box: view-box; transition: transform .65s cubic-bezier(.18,1.35,.4,1); }
+  .tubewrap.risen .drawn { transform: translateY(-32px); }
+  .tubewrap .tipglow { opacity:0; transition: opacity .5s ease .2s; }
+  .tubewrap.risen .tipglow { opacity:1; }
+  .tubewrap.dim { opacity:.18; filter: blur(1.5px); pointer-events:none; }
+  .fhint { margin-top:10px; transition: opacity .3s; }
+  .fres { position:absolute; left:50%; top:50%; transform: translate(-50%, -50%); z-index:15; width:min(88%, 360px); max-height:calc(100% - 20px);
+    background:var(--card2); color:var(--fg); border-radius:16px; padding:16px 18px 14px; text-align:center;
+    box-shadow: 0 0 0 0.5px var(--hair), 0 12px 32px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.06); animation: reveal .42s cubic-bezier(.2,.9,.25,1.15) both; }
+  @keyframes reveal { from { opacity:0; transform: translate(-50%, -42%) scale(.94); } to { opacity:1; transform: translate(-50%, -50%) scale(1); } }
+  .fmeta { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:9px; }
+  .ftag { font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:999px; background:var(--chip); color:var(--fg); }
+  .ftag.good { color:#fff; background: var(--acc-grad); }
+  .ftag.you { color:#fff; background: var(--accent); }
+  .ftag.bad { color: #B25E00; background: rgba(255,159,10,.16); }
+  #win:not(.light) .ftag.bad { color:#FFB340; }
+  .fno { font-size:10.5px; color:var(--muted); letter-spacing:.06em; font-variant-numeric: tabular-nums; }
+  .fphrase { font-weight:400; line-height:1.38; letter-spacing:-0.005em; color:var(--fg); text-wrap: balance; }
+  .fbtns { display:flex; gap:8px; justify-content:center; margin-top:13px; }
+  .fbtn { border:0; border-radius:8px; padding:6px 14px; font:500 12px var(--font); background:var(--chip); color:var(--fg); cursor:default; transition: filter .15s, transform .15s, background-color .15s; }
+  .fbtn.pri { background:var(--accent); color:#fff; }
+  .fbtn:hover { filter:brightness(1.06); } .fbtn:active { transform:scale(.95); }
+  #win.compact .fres { width:auto; left:8px; right:8px; top:8px; bottom:8px; transform:none; max-height:none; display:flex; flex-direction:column; justify-content:center; padding:8px 12px; border-radius:calc(var(--r) - 4px); animation: revealc .38s ease both; }
+  @keyframes revealc { from { opacity:0; transform: scale(.96); } to { opacity:1; transform:none; } }
+  #win.compact .fmeta { margin-bottom:4px; } #win.compact .fbtns { margin-top:6px; } #win.compact .fbtn { padding:4px 10px; font-size:11px; }
+  #win.compact .fhint { display:none; }
+  @media (prefers-reduced-motion: reduce) {
+    .tubewrap.shaking .tg { animation: none; } .tubewrap.shaking .stk { animation:none; }
+    .tubewrap .drawn { transition: transform .2s ease; } .fres, #win.compact .fres { animation: fade .2s ease both; }
+    #glow, #spec, #rim { transition: opacity .2s ease; } .ib:hover svg, .tubewrap:hover { transform:none; }
+  }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+</style>
+</head>
+<body>
+<div id="win">
+  <div id="bg"></div>
+  <div id="glow"></div>
+  <div id="vig"></div>
+  <div id="spec"></div>
+  <div id="frame"></div>
+  <div id="hair"></div>
+  <div id="rim"></div>
+  <div id="grip"></div>
+</div>
+<script type="application/json" id="holidays-json">{
+  "schema": 1,
+  "coverage": [
+    2026,
+    2027
+  ],
+  "notes": [
+    "Dates are observed public holidays, including official substitute days. They are not invented.",
+    "Mainland China makeupWorkdays are compensatory working days (调休上班). They are not public holidays and are not the next-holiday target.",
+    "Hong Kong 'every Sunday' general holidays are treated as weekends. Named general holidays are listed, including those that fall on Saturday.",
+    "Group consecutive dates that share an id into one holiday. Different ids stay separate even on adjacent days, so Christmas Day and Boxing Day stay distinct.",
+    "Canada is one region, id ca. Its holidays are the statutory public holidays shared by every province and territory: New Year's Day, Good Friday, Canada Day, Labour Day, and Christmas Day. Family Day, Victoria Day, civic holidays, Saint-Jean-Baptiste Day, Thanksgiving, Remembrance Day, Boxing Day, and the National Day for Truth and Reconciliation are statutory in only some jurisdictions, so they are not on this calendar.",
+    "Quebec names Good Friday or Easter Monday, at the employer's choice, as one holiday. Good Friday is the nationwide date. Easter Monday is not added. Canada has no makeupWorkdays. In 2026 and 2027 Canada Day is not a Sunday, so it stays on 1 July. Christmas Day 2027 falls on Saturday and stays on 25 December; no nationwide Monday substitute is published.",
+    "To add a year: append dates from the official notice cited in sources, keep ids stable within one occasion, and run flutter test."
+  ],
+  "sources": [
+    {
+      "region": "gb-eng",
+      "title": "UK bank holidays, England and Wales",
+      "url": "https://www.gov.uk/bank-holidays"
+    },
+    {
+      "region": "gb-sct",
+      "title": "UK bank holidays, Scotland, including the 15 June 2026 World Cup bank holiday",
+      "url": "https://www.gov.uk/bank-holidays"
+    },
+    {
+      "region": "gb-sct-extra",
+      "title": "Scottish bank holiday dates",
+      "url": "https://www.gov.scot/publications/bank-holidays/"
+    },
+    {
+      "region": "gb-nir",
+      "title": "UK bank holidays, Northern Ireland",
+      "url": "https://www.gov.uk/bank-holidays"
+    },
+    {
+      "region": "hk-2026",
+      "title": "General holidays for 2026",
+      "url": "https://www.gov.hk/en/about/abouthk/holiday/2026.htm"
+    },
+    {
+      "region": "hk-2027",
+      "title": "General holidays for 2027",
+      "url": "https://www.gov.hk/en/about/abouthk/holiday/2027.htm"
+    },
+    {
+      "region": "cn-2026",
+      "title": "国务院办公厅关于2026年部分节假日安排的通知（国办发明电〔2025〕7号）",
+      "url": "https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm"
+    },
+    {
+      "region": "cn-2027",
+      "title": "国务院办公厅关于2027年部分节假日安排的通知（国办发明电〔2026〕10号）",
+      "url": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm"
+    },
+    {
+      "region": "ca",
+      "title": "Ontario public holidays. New Year's Day, Good Friday, Canada Day, Labour Day, and Christmas Day are statutory; Family Day, Victoria Day, Thanksgiving, and Boxing Day are not nationwide.",
+      "url": "https://www.ontario.ca/document/your-guide-employment-standards-act-0/public-holidays"
+    },
+    {
+      "region": "ca-qc",
+      "title": "Quebec statutory holidays, CNESST. Good Friday or Easter Monday is one employer choice. Saint-Jean-Baptiste Day is not nationwide.",
+      "url": "https://www.cnesst.gouv.qc.ca/fr/conditions-travail/conges/jours-feries/liste-jours-feries"
+    },
+    {
+      "region": "ca-bc",
+      "title": "British Columbia statutory holidays, 2026 and 2027, including Good Friday on 3 April 2026 and 26 March 2027. Christmas Day 2027 is Saturday 25 December.",
+      "url": "https://www2.gov.bc.ca/gov/content/employment-business/employment-standards-advice/employment-standards/statutory-holidays"
+    },
+    {
+      "region": "ca-ab",
+      "title": "Alberta general holidays, 2026 to 2028. Heritage Day, the National Day for Truth and Reconciliation, and Boxing Day are optional.",
+      "url": "https://www.alberta.ca/alberta-general-holidays"
+    },
+    {
+      "region": "ca-ns",
+      "title": "Nova Scotia paid holidays. Victoria Day, Thanksgiving, and Boxing Day are not paid general holidays. Remembrance Day is not one of the six.",
+      "url": "https://novascotia.ca/lae/employmentrights/holidaychart.asp"
+    },
+    {
+      "region": "ca-nb",
+      "title": "New Brunswick paid public holidays. Victoria Day, Thanksgiving, and Boxing Day are not paid public holidays.",
+      "url": "https://www.gnb.ca/en/topic/jobs-workplaces/labour-market-workforce/employment-standards/holiday-vacation.html"
+    },
+    {
+      "region": "ca-nl",
+      "title": "Newfoundland and Labrador paid public holidays. July 1 is Memorial Day, the same day as Canada Day.",
+      "url": "https://www.gov.nl.ca/gs/files/Your-Rights-At-Work.pdf"
+    },
+    {
+      "region": "ca-pe",
+      "title": "Prince Edward Island paid holidays. Victoria Day, Thanksgiving, and Boxing Day are not listed.",
+      "url": "https://www.princeedwardisland.ca/en/information/workforce-and-advanced-learning/paid-holidays"
+    },
+    {
+      "region": "ca-yt",
+      "title": "Yukon general holidays. Heritage Day is not a general holiday, so the February holiday is not nationwide.",
+      "url": "https://yukon.ca/en/employment/employment-standards/find-out-about-general-holiday-pay-under-employment-standards-act"
+    },
+    {
+      "region": "ca-mb",
+      "title": "Manitoba general holidays. Remembrance Day, Terry Fox Day, and Boxing Day are not general holidays.",
+      "url": "https://www.gov.mb.ca/labour/standards/doc,gen-holidays-after-april-30-07,factsheet.html"
+    },
+    {
+      "region": "ca-sk",
+      "title": "Saskatchewan public holidays. A Saturday holiday is not moved. The National Day for Truth and Reconciliation is not a provincial public holiday.",
+      "url": "https://www.saskatchewan.ca/business/employment-standards/public-statutory-holidays/list-of-saskatchewan-public-holidays"
+    },
+    {
+      "region": "ca-nt",
+      "title": "Northwest Territories statutory holidays. There is no February statutory holiday.",
+      "url": "https://www.ece.gov.nt.ca/sites/ece/files/resources/employment_standards_fact_sheet.pdf"
+    },
+    {
+      "region": "ca-nu",
+      "title": "Nunavut general holidays. Nunavut Day and the August civic holiday are territorial, not nationwide.",
+      "url": "https://www.gov.nu.ca/en/employment-training-and-career-development/labour-and-employment-standards-nunavut"
+    },
+    {
+      "region": "ca-canada-day",
+      "title": "Canada Holidays Act. Canada Day is 2 July when 1 July is a Sunday. That does not occur in 2026 or 2027.",
+      "url": "https://laws-lois.justice.gc.ca/eng/acts/h-5/FullText.html"
+    }
+  ],
+  "regions": {
+    "gb-eng": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "gb-eng-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-04-03",
+          "id": "gb-eng-2026-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2026-04-06",
+          "id": "gb-eng-2026-easter-monday",
+          "name": {
+            "en": "Easter Monday",
+            "zh": "复活节星期一",
+            "zh_Hant": "復活節星期一"
+          }
+        },
+        {
+          "date": "2026-05-04",
+          "id": "gb-eng-2026-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2026-05-25",
+          "id": "gb-eng-2026-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2026-08-31",
+          "id": "gb-eng-2026-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "id": "gb-eng-2026-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "id": "gb-eng-2026-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-01-01",
+          "id": "gb-eng-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-03-26",
+          "id": "gb-eng-2027-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2027-03-29",
+          "id": "gb-eng-2027-easter-monday",
+          "name": {
+            "en": "Easter Monday",
+            "zh": "复活节星期一",
+            "zh_Hant": "復活節星期一"
+          }
+        },
+        {
+          "date": "2027-05-03",
+          "id": "gb-eng-2027-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2027-05-31",
+          "id": "gb-eng-2027-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2027-08-30",
+          "id": "gb-eng-2027-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2027-12-27",
+          "id": "gb-eng-2027-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-12-28",
+          "id": "gb-eng-2027-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        }
+      ]
+    },
+    "gb-sct": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "gb-sct-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-01-02",
+          "id": "gb-sct-2026-jan2",
+          "name": {
+            "en": "2nd January",
+            "zh": "1月2日",
+            "zh_Hant": "1月2日"
+          }
+        },
+        {
+          "date": "2026-04-03",
+          "id": "gb-sct-2026-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2026-05-04",
+          "id": "gb-sct-2026-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2026-05-25",
+          "id": "gb-sct-2026-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2026-06-15",
+          "id": "gb-sct-2026-world-cup",
+          "name": {
+            "en": "World Cup bank holiday",
+            "zh": "世界杯银行假日",
+            "zh_Hant": "世界盃銀行假日"
+          }
+        },
+        {
+          "date": "2026-08-03",
+          "id": "gb-sct-2026-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2026-11-30",
+          "id": "gb-sct-2026-andrew",
+          "name": {
+            "en": "St Andrew's Day",
+            "zh": "圣安德鲁日",
+            "zh_Hant": "聖安德魯日"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "id": "gb-sct-2026-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "id": "gb-sct-2026-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-01-01",
+          "id": "gb-sct-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-01-04",
+          "id": "gb-sct-2027-jan2",
+          "name": {
+            "en": "2nd January",
+            "zh": "1月2日",
+            "zh_Hant": "1月2日"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-03-26",
+          "id": "gb-sct-2027-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2027-05-03",
+          "id": "gb-sct-2027-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2027-05-31",
+          "id": "gb-sct-2027-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2027-08-02",
+          "id": "gb-sct-2027-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2027-11-30",
+          "id": "gb-sct-2027-andrew",
+          "name": {
+            "en": "St Andrew's Day",
+            "zh": "圣安德鲁日",
+            "zh_Hant": "聖安德魯日"
+          }
+        },
+        {
+          "date": "2027-12-27",
+          "id": "gb-sct-2027-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-12-28",
+          "id": "gb-sct-2027-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        }
+      ]
+    },
+    "gb-nir": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "gb-nir-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-03-17",
+          "id": "gb-nir-2026-patrick",
+          "name": {
+            "en": "St Patrick's Day",
+            "zh": "圣帕特里克节",
+            "zh_Hant": "聖帕特里克節"
+          }
+        },
+        {
+          "date": "2026-04-03",
+          "id": "gb-nir-2026-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2026-04-06",
+          "id": "gb-nir-2026-easter-monday",
+          "name": {
+            "en": "Easter Monday",
+            "zh": "复活节星期一",
+            "zh_Hant": "復活節星期一"
+          }
+        },
+        {
+          "date": "2026-05-04",
+          "id": "gb-nir-2026-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2026-05-25",
+          "id": "gb-nir-2026-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2026-07-13",
+          "id": "gb-nir-2026-boyne",
+          "name": {
+            "en": "Battle of the Boyne (Orangemen's Day)",
+            "zh": "博因河战役日",
+            "zh_Hant": "博因河戰役日"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2026-08-31",
+          "id": "gb-nir-2026-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "id": "gb-nir-2026-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2026-12-28",
+          "id": "gb-nir-2026-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-01-01",
+          "id": "gb-nir-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-03-17",
+          "id": "gb-nir-2027-patrick",
+          "name": {
+            "en": "St Patrick's Day",
+            "zh": "圣帕特里克节",
+            "zh_Hant": "聖帕特里克節"
+          }
+        },
+        {
+          "date": "2027-03-26",
+          "id": "gb-nir-2027-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2027-03-29",
+          "id": "gb-nir-2027-easter-monday",
+          "name": {
+            "en": "Easter Monday",
+            "zh": "复活节星期一",
+            "zh_Hant": "復活節星期一"
+          }
+        },
+        {
+          "date": "2027-05-03",
+          "id": "gb-nir-2027-early-may",
+          "name": {
+            "en": "Early May bank holiday",
+            "zh": "五月初银行假日",
+            "zh_Hant": "五月初銀行假日"
+          }
+        },
+        {
+          "date": "2027-05-31",
+          "id": "gb-nir-2027-spring",
+          "name": {
+            "en": "Spring bank holiday",
+            "zh": "春季银行假日",
+            "zh_Hant": "春季銀行假日"
+          }
+        },
+        {
+          "date": "2027-07-12",
+          "id": "gb-nir-2027-boyne",
+          "name": {
+            "en": "Battle of the Boyne (Orangemen's Day)",
+            "zh": "博因河战役日",
+            "zh_Hant": "博因河戰役日"
+          }
+        },
+        {
+          "date": "2027-08-30",
+          "id": "gb-nir-2027-summer",
+          "name": {
+            "en": "Summer bank holiday",
+            "zh": "夏季银行假日",
+            "zh_Hant": "夏季銀行假日"
+          }
+        },
+        {
+          "date": "2027-12-27",
+          "id": "gb-nir-2027-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          },
+          "note": "Substitute day"
+        },
+        {
+          "date": "2027-12-28",
+          "id": "gb-nir-2027-boxing",
+          "name": {
+            "en": "Boxing Day",
+            "zh": "节礼日",
+            "zh_Hant": "節禮日"
+          },
+          "note": "Substitute day"
+        }
+      ]
+    },
+    "hk": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "hk-2026-new-year",
+          "name": {
+            "en": "The first day of January",
+            "zh": "一月一日",
+            "zh_Hant": "一月一日"
+          }
+        },
+        {
+          "date": "2026-02-17",
+          "id": "hk-2026-lny",
+          "name": {
+            "en": "Lunar New Year's Day",
+            "zh": "农历年初一",
+            "zh_Hant": "農曆年初一"
+          }
+        },
+        {
+          "date": "2026-02-18",
+          "id": "hk-2026-lny",
+          "name": {
+            "en": "The second day of Lunar New Year",
+            "zh": "农历年初二",
+            "zh_Hant": "農曆年初二"
+          }
+        },
+        {
+          "date": "2026-02-19",
+          "id": "hk-2026-lny",
+          "name": {
+            "en": "The third day of Lunar New Year",
+            "zh": "农历年初三",
+            "zh_Hant": "農曆年初三"
+          }
+        },
+        {
+          "date": "2026-04-03",
+          "id": "hk-2026-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难节",
+            "zh_Hant": "耶穌受難節"
+          }
+        },
+        {
+          "date": "2026-04-04",
+          "id": "hk-2026-good-friday",
+          "name": {
+            "en": "The day following Good Friday",
+            "zh": "耶稣受难节翌日",
+            "zh_Hant": "耶穌受難節翌日"
+          }
+        },
+        {
+          "date": "2026-04-06",
+          "id": "hk-2026-ching-ming",
+          "name": {
+            "en": "The day following Ching Ming Festival",
+            "zh": "清明节翌日",
+            "zh_Hant": "清明節翌日"
+          }
+        },
+        {
+          "date": "2026-04-07",
+          "id": "hk-2026-easter-monday",
+          "name": {
+            "en": "The day following Easter Monday",
+            "zh": "复活节星期一翌日",
+            "zh_Hant": "復活節星期一翌日"
+          }
+        },
+        {
+          "date": "2026-05-01",
+          "id": "hk-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-05-25",
+          "id": "hk-2026-buddha",
+          "name": {
+            "en": "The day following the Birthday of the Buddha",
+            "zh": "佛诞翌日",
+            "zh_Hant": "佛誕翌日"
+          }
+        },
+        {
+          "date": "2026-06-19",
+          "id": "hk-2026-tuen-ng",
+          "name": {
+            "en": "Tuen Ng Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2026-07-01",
+          "id": "hk-2026-hksar",
+          "name": {
+            "en": "Hong Kong Special Administrative Region Establishment Day",
+            "zh": "香港特别行政区成立纪念日",
+            "zh_Hant": "香港特別行政區成立紀念日"
+          }
+        },
+        {
+          "date": "2026-09-26",
+          "id": "hk-2026-mid-autumn",
+          "name": {
+            "en": "The day following the Chinese Mid-Autumn Festival",
+            "zh": "中秋节翌日",
+            "zh_Hant": "中秋節翌日"
+          }
+        },
+        {
+          "date": "2026-10-01",
+          "id": "hk-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆日",
+            "zh_Hant": "國慶日"
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "id": "hk-2026-chung-yeung",
+          "name": {
+            "en": "The day following Chung Yeung Festival",
+            "zh": "重阳节翌日",
+            "zh_Hant": "重陽節翌日"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "id": "hk-2026-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2026-12-26",
+          "id": "hk-2026-christmas-after",
+          "name": {
+            "en": "The first weekday after Christmas Day",
+            "zh": "圣诞节后第一个周日",
+            "zh_Hant": "聖誕節後第一個周日"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "id": "hk-2027-new-year",
+          "name": {
+            "en": "The first day of January",
+            "zh": "一月一日",
+            "zh_Hant": "一月一日"
+          }
+        },
+        {
+          "date": "2027-02-06",
+          "id": "hk-2027-lny",
+          "name": {
+            "en": "Lunar New Year's Day",
+            "zh": "农历年初一",
+            "zh_Hant": "農曆年初一"
+          }
+        },
+        {
+          "date": "2027-02-08",
+          "id": "hk-2027-lny",
+          "name": {
+            "en": "The third day of Lunar New Year",
+            "zh": "农历年初三",
+            "zh_Hant": "農曆年初三"
+          }
+        },
+        {
+          "date": "2027-02-09",
+          "id": "hk-2027-lny",
+          "name": {
+            "en": "The fourth day of Lunar New Year",
+            "zh": "农历年初四",
+            "zh_Hant": "農曆年初四"
+          }
+        },
+        {
+          "date": "2027-03-26",
+          "id": "hk-2027-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难节",
+            "zh_Hant": "耶穌受難節"
+          }
+        },
+        {
+          "date": "2027-03-27",
+          "id": "hk-2027-good-friday",
+          "name": {
+            "en": "The day following Good Friday",
+            "zh": "耶稣受难节翌日",
+            "zh_Hant": "耶穌受難節翌日"
+          }
+        },
+        {
+          "date": "2027-03-29",
+          "id": "hk-2027-easter-monday",
+          "name": {
+            "en": "Easter Monday",
+            "zh": "复活节星期一",
+            "zh_Hant": "復活節星期一"
+          }
+        },
+        {
+          "date": "2027-04-05",
+          "id": "hk-2027-ching-ming",
+          "name": {
+            "en": "Ching Ming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2027-05-01",
+          "id": "hk-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-05-13",
+          "id": "hk-2027-buddha",
+          "name": {
+            "en": "The Birthday of the Buddha",
+            "zh": "佛诞",
+            "zh_Hant": "佛誕"
+          }
+        },
+        {
+          "date": "2027-06-09",
+          "id": "hk-2027-tuen-ng",
+          "name": {
+            "en": "Tuen Ng Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2027-07-01",
+          "id": "hk-2027-hksar",
+          "name": {
+            "en": "Hong Kong Special Administrative Region Establishment Day",
+            "zh": "香港特别行政区成立纪念日",
+            "zh_Hant": "香港特別行政區成立紀念日"
+          }
+        },
+        {
+          "date": "2027-09-16",
+          "id": "hk-2027-mid-autumn",
+          "name": {
+            "en": "The day following the Chinese Mid-Autumn Festival",
+            "zh": "中秋节翌日",
+            "zh_Hant": "中秋節翌日"
+          }
+        },
+        {
+          "date": "2027-10-01",
+          "id": "hk-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆日",
+            "zh_Hant": "國慶日"
+          }
+        },
+        {
+          "date": "2027-10-08",
+          "id": "hk-2027-chung-yeung",
+          "name": {
+            "en": "Chung Yeung Festival",
+            "zh": "重阳节",
+            "zh_Hant": "重陽節"
+          }
+        },
+        {
+          "date": "2027-12-25",
+          "id": "hk-2027-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2027-12-27",
+          "id": "hk-2027-christmas-after",
+          "name": {
+            "en": "The first weekday after Christmas Day",
+            "zh": "圣诞节后第一个周日",
+            "zh_Hant": "聖誕節後第一個周日"
+          }
+        }
+      ]
+    },
+    "cn": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "cn-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-01-02",
+          "id": "cn-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-01-03",
+          "id": "cn-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-02-15",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-16",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-17",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-18",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-19",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-20",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-21",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-22",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-02-23",
+          "id": "cn-2026-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2026-04-04",
+          "id": "cn-2026-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2026-04-05",
+          "id": "cn-2026-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2026-04-06",
+          "id": "cn-2026-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2026-05-01",
+          "id": "cn-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-05-02",
+          "id": "cn-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-05-03",
+          "id": "cn-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-05-04",
+          "id": "cn-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-05-05",
+          "id": "cn-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2026-06-19",
+          "id": "cn-2026-dragon",
+          "name": {
+            "en": "Dragon Boat Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2026-06-20",
+          "id": "cn-2026-dragon",
+          "name": {
+            "en": "Dragon Boat Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2026-06-21",
+          "id": "cn-2026-dragon",
+          "name": {
+            "en": "Dragon Boat Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2026-09-25",
+          "id": "cn-2026-mid-autumn",
+          "name": {
+            "en": "Mid-Autumn Festival",
+            "zh": "中秋节",
+            "zh_Hant": "中秋節"
+          }
+        },
+        {
+          "date": "2026-09-26",
+          "id": "cn-2026-mid-autumn",
+          "name": {
+            "en": "Mid-Autumn Festival",
+            "zh": "中秋节",
+            "zh_Hant": "中秋節"
+          }
+        },
+        {
+          "date": "2026-09-27",
+          "id": "cn-2026-mid-autumn",
+          "name": {
+            "en": "Mid-Autumn Festival",
+            "zh": "中秋节",
+            "zh_Hant": "中秋節"
+          }
+        },
+        {
+          "date": "2026-10-01",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "id": "cn-2026-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "id": "cn-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-01-02",
+          "id": "cn-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-01-03",
+          "id": "cn-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-02-05",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-06",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-07",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-08",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-09",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-10",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-11",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-12",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-02-13",
+          "id": "cn-2027-spring",
+          "name": {
+            "en": "Spring Festival",
+            "zh": "春节",
+            "zh_Hant": "春節"
+          }
+        },
+        {
+          "date": "2027-04-03",
+          "id": "cn-2027-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2027-04-04",
+          "id": "cn-2027-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2027-04-05",
+          "id": "cn-2027-qingming",
+          "name": {
+            "en": "Qingming Festival",
+            "zh": "清明节",
+            "zh_Hant": "清明節"
+          }
+        },
+        {
+          "date": "2027-05-01",
+          "id": "cn-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-05-02",
+          "id": "cn-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-05-03",
+          "id": "cn-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-05-04",
+          "id": "cn-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-05-05",
+          "id": "cn-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳动节",
+            "zh_Hant": "勞動節"
+          }
+        },
+        {
+          "date": "2027-06-09",
+          "id": "cn-2027-dragon",
+          "name": {
+            "en": "Dragon Boat Festival",
+            "zh": "端午节",
+            "zh_Hant": "端午節"
+          }
+        },
+        {
+          "date": "2027-09-15",
+          "id": "cn-2027-mid-autumn",
+          "name": {
+            "en": "Mid-Autumn Festival",
+            "zh": "中秋节",
+            "zh_Hant": "中秋節"
+          }
+        },
+        {
+          "date": "2027-10-01",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-02",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-03",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-04",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-05",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-06",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        },
+        {
+          "date": "2027-10-07",
+          "id": "cn-2027-national",
+          "name": {
+            "en": "National Day",
+            "zh": "国庆节",
+            "zh_Hant": "國慶節"
+          }
+        }
+      ],
+      "makeupWorkdays": [
+        "2026-01-04",
+        "2026-02-14",
+        "2026-02-28",
+        "2026-05-09",
+        "2026-09-20",
+        "2026-10-10",
+        "2027-01-31",
+        "2027-02-14",
+        "2027-05-08",
+        "2027-09-26",
+        "2027-10-09"
+      ]
+    },
+    "ca": {
+      "holidays": [
+        {
+          "date": "2026-01-01",
+          "id": "ca-2026-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2026-04-03",
+          "id": "ca-2026-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2026-07-01",
+          "id": "ca-2026-canada-day",
+          "name": {
+            "en": "Canada Day",
+            "zh": "加拿大日",
+            "zh_Hant": "加拿大日"
+          }
+        },
+        {
+          "date": "2026-09-07",
+          "id": "ca-2026-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳工节",
+            "zh_Hant": "勞工節"
+          }
+        },
+        {
+          "date": "2026-12-25",
+          "id": "ca-2026-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        },
+        {
+          "date": "2027-01-01",
+          "id": "ca-2027-new-year",
+          "name": {
+            "en": "New Year's Day",
+            "zh": "元旦",
+            "zh_Hant": "元旦"
+          }
+        },
+        {
+          "date": "2027-03-26",
+          "id": "ca-2027-good-friday",
+          "name": {
+            "en": "Good Friday",
+            "zh": "耶稣受难日",
+            "zh_Hant": "耶穌受難日"
+          }
+        },
+        {
+          "date": "2027-07-01",
+          "id": "ca-2027-canada-day",
+          "name": {
+            "en": "Canada Day",
+            "zh": "加拿大日",
+            "zh_Hant": "加拿大日"
+          }
+        },
+        {
+          "date": "2027-09-06",
+          "id": "ca-2027-labour",
+          "name": {
+            "en": "Labour Day",
+            "zh": "劳工节",
+            "zh_Hant": "勞工節"
+          }
+        },
+        {
+          "date": "2027-12-25",
+          "id": "ca-2027-christmas",
+          "name": {
+            "en": "Christmas Day",
+            "zh": "圣诞节",
+            "zh_Hant": "聖誕節"
+          }
+        }
+      ]
+    }
+  }
+}
+</script>
+<script>
+"use strict";
+/* ===== Strings from lib/l10n/app_en.arb, app_zh.arb, app_zh_TW.arb ===== */
+const L10N = {"en": {"appTitle": "HITALL", "settingsTitle": "Settings", "settingsLead": "Choose where you work, your pre-tax monthly salary, and how the widget looks. HITALL keeps this on this computer.", "region": "Region", "regionUk": "United Kingdom", "regionCa": "Canada", "regionHk": "Hong Kong", "regionCn": "Mainland China", "nation": "Bank holidays", "nationEng": "England & Wales", "nationSct": "Scotland", "nationNir": "Northern Ireland", "currency": "Currency", "currencyGbp": "GBP (£)", "currencyHkd": "HKD (HK$)", "currencyCny": "CNY (¥)", "currencyCad": "CAD (CA$)", "salary": "Pre-tax monthly salary", "salaryHint": "e.g. 3500", "salaryRequired": "Enter a salary greater than zero.", "start": "Work starts", "end": "Work ends", "timeHint": "09:00", "timeInvalid": "Use 24-hour time, like 09:00.", "timeOrder": "Work end must be after work start.", "workDays": "Working days per month", "workDaysHint": "21.75", "workDaysHelp": "Divides the monthly salary into a daily rate. 21.75 is the usual average for a five-day week. It is not a count of days already worked.", "workDaysInvalid": "Enter a number greater than 0 and up to 31.", "lunchNote": "Lunch stays inside the workday. 09:00–18:00 is 9 hours. This version does not add overtime.", "hoursSummaryExact": "{hours} hours counted each workday", "hoursSummary": "{hours} h {minutes} min counted each workday", "opacity": "Opacity", "theme": "Theme", "themeSimple": "Simple", "themePassion": "Passion", "language": "Language", "languageEn": "English", "languageZh": "简体中文", "languageZhHant": "繁體中文", "save": "Save and show the widget", "backToWidget": "Back to widget", "closeHint": "Closing the window hides HITALL. Quit from the tray or menu bar.", "untilFriday": "Until Friday", "weekendNow": "It's the weekend", "nextHoliday": "Next holiday", "holidayOn": "Today is {name}", "noHoliday": "No later holiday in the bundled calendar", "earnedToday": "Earned today", "earnedMonth": "Earned this month", "viewToday": "Today", "viewMonth": "This month", "tooltipSettings": "Settings", "tooltipPin": "Pin on top", "tooltipUnpin": "Unpin", "tooltipTheme": "Switch theme", "tooltipLanguage": "Language", "tooltipShowTime": "Show the countdown", "tooltipShowMoney": "Show earnings", "tooltipColor": "Color", "gradient": "Gradient", "gradientFrom": "From", "gradientTo": "To", "leftToday": "Left today", "alreadyOff": "Off", "trayShow": "Show widget", "trayHide": "Hide widget", "traySettings": "Settings", "trayPin": "Pin on top", "trayTheme": "Theme", "trayQuit": "Quit", "countdownDayUnit": "d", "countdownHourUnit": "h"}, "zh": {"appTitle": "HITALL", "settingsTitle": "设置", "settingsLead": "选择工作地区、税前月薪，以及小组件的外观。这些内容只保存在这台电脑上。", "region": "地区", "regionUk": "英国", "regionCa": "加拿大", "regionHk": "香港", "regionCn": "中国大陆", "nation": "银行假日", "nationEng": "英格兰和威尔士", "nationSct": "苏格兰", "nationNir": "北爱尔兰", "currency": "货币", "currencyGbp": "GBP（£）", "currencyHkd": "HKD（HK$）", "currencyCny": "人民币（¥）", "currencyCad": "CAD（CA$）", "salary": "税前月薪", "salaryHint": "例如 3500", "salaryRequired": "请输入大于 0 的月薪。", "start": "上班时间", "end": "下班时间", "timeHint": "09:00", "timeInvalid": "请使用 24 小时制，例如 09:00。", "timeOrder": "下班时间必须晚于上班时间。", "workDays": "每月计薪天数", "workDaysHint": "21.75", "workDaysHelp": "用来把月薪换成日薪。双休常见平均值是 21.75。它不是本月已经上过的天数。", "workDaysInvalid": "请输入大于 0 且不超过 31 的数字。", "lunchNote": "午休算在工作时间内。09:00–18:00 是 9 小时。此版本不计加班。", "hoursSummaryExact": "每个工作日计 {hours} 小时", "hoursSummary": "每个工作日计 {hours} 小时 {minutes} 分", "opacity": "不透明度", "theme": "主题", "themeSimple": "简洁", "themePassion": "热情", "language": "语言", "languageEn": "English", "languageZh": "简体中文", "languageZhHant": "繁體中文", "save": "保存并显示小组件", "backToWidget": "返回小组件", "closeHint": "关闭窗口只会隐藏 HITALL。请从托盘或菜单栏退出。", "untilFriday": "距离周五下班", "weekendNow": "现在是周末", "nextHoliday": "下个假期", "holidayOn": "今天是{name}", "noHoliday": "已收录的日历里没有更晚的假期", "earnedToday": "今日已赚", "earnedMonth": "本月已赚", "viewToday": "今日", "viewMonth": "本月", "tooltipSettings": "设置", "tooltipPin": "置顶", "tooltipUnpin": "取消置顶", "tooltipTheme": "切换主题", "tooltipLanguage": "语言", "tooltipShowTime": "显示倒计时", "tooltipShowMoney": "显示收入", "tooltipColor": "颜色", "gradient": "渐变", "gradientFrom": "起点", "gradientTo": "终点", "leftToday": "距下班", "alreadyOff": "已下班", "trayShow": "显示小组件", "trayHide": "隐藏小组件", "traySettings": "设置", "trayPin": "置顶", "trayTheme": "主题", "trayQuit": "退出", "countdownDayUnit": "天", "countdownHourUnit": "小时"}, "zh_TW": {"appTitle": "HITALL", "settingsTitle": "設定", "settingsLead": "選擇工作地區、稅前月薪，以及小工具的外觀。這些內容只保存在這部電腦上。", "region": "地區", "regionUk": "英國", "regionCa": "加拿大", "regionHk": "香港", "regionCn": "中國大陸", "nation": "銀行假日", "nationEng": "英格蘭和威爾斯", "nationSct": "蘇格蘭", "nationNir": "北愛爾蘭", "currency": "貨幣", "currencyGbp": "GBP（£）", "currencyHkd": "HKD（HK$）", "currencyCny": "人民幣（¥）", "currencyCad": "CAD（CA$）", "salary": "稅前月薪", "salaryHint": "例如 3500", "salaryRequired": "請輸入大於 0 的月薪。", "start": "上班時間", "end": "下班時間", "timeHint": "09:00", "timeInvalid": "請使用 24 小時制，例如 09:00。", "timeOrder": "下班時間必須晚於上班時間。", "workDays": "每月計薪天數", "workDaysHint": "21.75", "workDaysHelp": "用來把月薪換成日薪。雙休常見平均值是 21.75。它不是本月已經上過的天數。", "workDaysInvalid": "請輸入大於 0 且不超過 31 的數字。", "lunchNote": "午休算在工作時間內。09:00–18:00 是 9 小時。此版本不計加班。", "hoursSummaryExact": "每個工作日計 {hours} 小時", "hoursSummary": "每個工作日計 {hours} 小時 {minutes} 分", "opacity": "不透明度", "theme": "主題", "themeSimple": "簡潔", "themePassion": "熱情", "language": "語言", "languageEn": "English", "languageZh": "简体中文", "languageZhHant": "繁體中文", "save": "儲存並顯示小工具", "backToWidget": "返回小工具", "closeHint": "關閉視窗只會隱藏 HITALL。請從選單列或托盤結束。", "untilFriday": "距離週五下班", "weekendNow": "現在是週末", "nextHoliday": "下個假期", "holidayOn": "今天是{name}", "noHoliday": "已收錄的日曆裡沒有更晚的假期", "earnedToday": "今日已賺", "earnedMonth": "本月已賺", "viewToday": "今日", "viewMonth": "本月", "tooltipSettings": "設定", "tooltipPin": "置頂", "tooltipUnpin": "取消置頂", "tooltipTheme": "切換主題", "tooltipLanguage": "語言", "tooltipShowTime": "顯示倒數", "tooltipShowMoney": "顯示收入", "tooltipColor": "顏色", "gradient": "漸變", "gradientFrom": "起點", "gradientTo": "終點", "leftToday": "距下班", "alreadyOff": "已下班", "trayShow": "顯示小工具", "trayHide": "隱藏小工具", "traySettings": "設定", "trayPin": "置頂", "trayTheme": "主題", "trayQuit": "結束", "countdownDayUnit": "天", "countdownHourUnit": "小時"}};
+function L(key, args) {
+  const code = S.language;
+  const table = code === 'zh' ? L10N.zh : code === 'zh_Hant' ? L10N.zh_TW : L10N.en;
+  let s = table[key] !== undefined ? table[key] : L10N.en[key];
+  if (args) for (const k in args) s = s.replace('{' + k + '}', args[k]);
+  return s;
+}
+
+/* ===== Exact rationals (package:rational / package:decimal) with BigInt ===== */
+function bgcd(a, b) { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; }
+class R {
+  constructor(n, d = 1n) {
+    n = BigInt(n); d = BigInt(d);
+    if (d === 0n) throw new Error('division by zero');
+    if (d < 0n) { n = -n; d = -d; }
+    const g = bgcd(n, d) || 1n; this.n = n / g; this.d = d / g;
+  }
+  static int(i) { return new R(BigInt(i), 1n); }
+  static dec(str) {
+    const m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(String(str).trim());
+    if (!m || (m[2] === '' && (m[3] || '') === '')) throw new Error('FormatException: ' + str);
+    const frac = m[3] || '';
+    let n = BigInt((m[2] || '0') + frac); if (m[1] === '-') n = -n;
+    return new R(n, 10n ** BigInt(frac.length));
+  }
+  add(o) { return new R(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o) { return new R(this.n * o.d - o.n * this.d, this.d * o.d); }
+  mul(o) { return new R(this.n * o.n, this.d * o.d); }
+  div(o) { return new R(this.n * o.d, this.d * o.n); }
+  cmp(o) { const l = this.n * o.d, r = o.n * this.d; return l < r ? -1 : l > r ? 1 : 0; }
+  eq(o) { return this.cmp(o) === 0; }
+  isNeg() { return this.n < 0n; }
+  toFixed(p) { // truncated, for the debug readout only
+    const neg = this.n < 0n; const a = neg ? -this.n : this.n; const s = 10n ** BigInt(p);
+    let str = ((a * s) / this.d).toString().padStart(p + 1, '0');
+    str = p ? str.slice(0, -p) + '.' + str.slice(-p) : str; return (neg ? '-' : '') + str;
+  }
+  toString() { return this.d === 1n ? this.n.toString() : this.n + '/' + this.d; }
+}
+R.zero = R.int(0); R.one = R.int(1);
+
+/* ===== lib/salary/money_format.dart ===== */
+function roundMoney(amount) { // half away from zero, to cents (BigInt)
+  const negative = amount.isNeg();
+  const abs = negative ? new R(-amount.n, amount.d) : amount;
+  const scaled = abs.mul(R.int(100));
+  let cents = scaled.n / scaled.d;
+  const remainder = scaled.sub(new R(cents));
+  if (remainder.mul(R.int(2)).cmp(R.one) >= 0) cents += 1n;
+  return negative ? -cents : cents;
+}
+function roundMoneyStr(amount) { const c = roundMoney(amount); const neg = c < 0n; const a = (neg ? -c : c).toString().padStart(3, '0'); return (neg ? '-' : '') + a.slice(0, -2) + '.' + a.slice(-2); }
+function intlLocaleFor(code) { return code === 'zh' ? 'zh_CN' : code === 'zh_Hant' ? 'zh_TW' : 'en_GB'; }
+function formatMoney(amount, { locale, symbol }) {
+  // en_GB, zh_CN and zh_TW all use ',' grouping and '.' decimals in intl's decimalPattern.
+  const c = roundMoney(amount); const negative = c < 0n;
+  const [ip, fp] = roundMoneyStr(new R(negative ? -c : c, 100n)).split('.');
+  const body = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + fp;
+  return symbol + (negative ? '-' + body : body);
+}
+
+/* ===== lib/holidays/civil_date.dart ===== */
+class CivilDate {
+  constructor(y, m, d) { this.year = y; this.month = m; this.day = d; }
+  static fromDate(t) { return new CivilDate(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
+  static parse(iso) { const p = iso.split('-'); if (p.length !== 3) throw new Error('Expected YYYY-MM-DD, got ' + iso); return new CivilDate(+p[0], +p[1], +p[2]); }
+  get iso() { return String(this.year).padStart(4, '0') + '-' + String(this.month).padStart(2, '0') + '-' + String(this.day).padStart(2, '0'); }
+  get weekday() { const w = new Date(this.year, this.month - 1, this.day).getDay(); return w === 0 ? 7 : w; }
+  get isWeekend() { return this.weekday === 6 || this.weekday === 7; }
+  atMinutes(min) { return new Date(this.year, this.month - 1, this.day, Math.floor(min / 60), min % 60); }
+  addDays(n) { const s = new Date(this.year, this.month - 1, this.day + n); return new CivilDate(s.getFullYear(), s.getMonth() + 1, s.getDate()); }
+  compareTo(o) { if (this.year !== o.year) return this.year - o.year; if (this.month !== o.month) return this.month - o.month; return this.day - o.day; }
+  isBefore(o) { return this.compareTo(o) < 0; }
+  isAfter(o) { return this.compareTo(o) > 0; }
+  equals(o) { return this.compareTo(o) === 0; }
+}
+
+/* ===== lib/holidays/region.dart ===== */
+const REGIONS = {
+  'gb-eng': { code: 'GBP', symbol: '£', uk: true },
+  'gb-sct': { code: 'GBP', symbol: '£', uk: true },
+  'gb-nir': { code: 'GBP', symbol: '£', uk: true },
+  'hk': { code: 'HKD', symbol: 'HK$' },
+  'cn': { code: 'CNY', symbol: '¥' },
+  'ca': { code: 'CAD', symbol: 'CA$' },
+};
+function regionById(id) { return REGIONS[id] ? id : 'gb-eng'; }
+
+/* ===== lib/holidays/holiday_calendar.dart + holiday_repository.dart ===== */
+class HolidayCalendar {
+  constructor(regionId, spans, holidays, makeups) { this.regionId = regionId; this.spans = spans; this.holidays = holidays; this.makeupWorkdays = makeups; }
+  isPublicHoliday(d) { return this.holidays.has(d.iso); }
+  isMakeupWorkday(d) { return this.makeupWorkdays.has(d.iso); }
+  isWorkday(d) { if (this.isMakeupWorkday(d)) return true; if (d.isWeekend) return false; if (this.isPublicHoliday(d)) return false; return true; }
+  spanOn(d) { for (const s of this.spans) if (!d.isBefore(s.start) && !d.isAfter(s.end)) return s; return null; }
+  nextSpanAfter(d) { let next = null; for (const s of this.spans) if (s.start.isAfter(d) && (next === null || s.start.isBefore(next.start))) next = s; return next; }
+}
+function nameFor(span, key) { return span.names[key] || span.names.en || span.id; }
+function parseHolidayLibrary(src) {
+  const decoded = JSON.parse(src);
+  if (!decoded || typeof decoded.regions !== 'object') throw new Error('Holiday file is missing regions');
+  const out = {};
+  for (const id of Object.keys(REGIONS)) {
+    const raw = decoded.regions[id];
+    if (!raw) throw new Error('Missing holiday region ' + id);
+    const days = []; const holidayDates = new Set();
+    for (const row of raw.holidays) {
+      const date = CivilDate.parse(row.date);
+      if (holidayDates.has(date.iso)) throw new Error(id + ' repeats ' + date.iso);
+      holidayDates.add(date.iso);
+      for (const k of ['en', 'zh', 'zh_Hant']) if (typeof row.name[k] !== 'string' || !row.name[k].trim()) throw new Error(id + ' ' + date.iso + ' is missing ' + k);
+      days.push({ date, id: row.id, names: { en: row.name.en, zh: row.name.zh, zh_Hant: row.name.zh_Hant } });
+    }
+    days.sort((a, b) => a.date.compareTo(b.date));
+    const makeup = new Set();
+    for (const r of (raw.makeupWorkdays || [])) {
+      const d = CivilDate.parse(r);
+      if (makeup.has(d.iso)) throw new Error(id + ' repeats makeup ' + d.iso);
+      if (holidayDates.has(d.iso)) throw new Error(id + ' ' + d.iso + ' is both a holiday and a makeup workday');
+      makeup.add(d.iso);
+    }
+    const spans = []; let cur = null, end = null;
+    for (const day of days) {
+      const continues = cur !== null && day.id === cur.id && day.date.equals(end.addDays(1));
+      if (!continues) { if (cur) spans.push({ id: cur.id, start: cur.date, end, names: cur.names }); cur = day; }
+      end = day.date;
+    }
+    if (cur && end) spans.push({ id: cur.id, start: cur.date, end, names: cur.names });
+    out[id] = new HolidayCalendar(id, spans, holidayDates, makeup);
+  }
+  return out;
+}
+const LIB = parseHolidayLibrary(document.getElementById('holidays-json').textContent);
+
+/* ===== lib/salary/earnings.dart ===== */
+function computeEarnings({ monthlySalary, workDaysPerMonth, startMinutes, endMinutes, now, calendar }) {
+  if (workDaysPerMonth.cmp(R.zero) <= 0) throw new Error('workDaysPerMonth');
+  if (monthlySalary.cmp(R.zero) < 0) throw new Error('monthlySalary');
+  if (endMinutes <= startMinutes) throw new Error('endMinutes must be after startMinutes');
+  const daily = monthlySalary.div(workDaysPerMonth);
+  const hours = R.int(endMinutes - startMinutes).div(R.int(60));
+  const hourly = daily.div(hours);
+  const date = CivilDate.fromDate(now);
+  const workday = calendar.isWorkday(date);
+  let today;
+  if (!workday) today = R.zero;
+  else {
+    const start = date.atMinutes(startMinutes), end = date.atMinutes(endMinutes);
+    if (now < start) today = R.zero;
+    else if (!(now < end)) today = daily;
+    else today = hourly.mul(R.int(Math.trunc((now - start) / 1000))).div(R.int(3600));
+  }
+  let completed = 0;
+  for (let day = 1; day < date.day; day++) if (calendar.isWorkday(new CivilDate(date.year, date.month, day))) completed++;
+  return { today, month: daily.mul(R.int(completed)).add(today), dailyWage: daily, hourlyWage: hourly, isWorkday: workday, completedWorkdays: completed };
+}
+
+/* ===== lib/countdown/countdown.dart ===== */
+function weekendCountdown({ now, endMinutes }) {
+  const date = CivilDate.fromDate(now);
+  if (date.weekday === 6 || date.weekday === 7) return { isWeekend: true, remaining: null };
+  const clockOut = date.addDays(5 - date.weekday).atMinutes(endMinutes);
+  if (!(now < clockOut)) return { isWeekend: true, remaining: null };
+  return { isWeekend: false, remaining: clockOut - now };
+}
+function holidayLine({ now, calendar }) {
+  const date = CivilDate.fromDate(now);
+  const current = calendar.spanOn(date);
+  if (current) return { kind: 'today', span: current };
+  const next = calendar.nextSpanAfter(date);
+  if (!next) return { kind: 'none' };
+  return { kind: 'upcoming', span: next, remaining: next.start.atMinutes(0) - now };
+}
+const inDays = ms => Math.trunc(ms / 86400000), inHours = ms => Math.trunc(ms / 3600000), inMinutes = ms => Math.trunc(ms / 60000), inSeconds = ms => Math.trunc(ms / 1000);
+const pad2 = n => String(n).padStart(2, '0');
+function formatCountdown(ms, { dayUnit }) {
+  const safe = ms < 0 ? 0 : ms; const days = inDays(safe);
+  const clock = pad2(inHours(safe) % 24) + ':' + pad2(inMinutes(safe) % 60) + ':' + pad2(inSeconds(safe) % 60);
+  return days <= 0 ? clock : days + dayUnit + ' ' + clock;
+}
+function formatHolidayCountdown(ms, { dayUnit, hourUnit }) {
+  const safe = ms < 0 ? 0 : ms; const days = inDays(safe);
+  if (days <= 0) return formatCountdown(safe, { dayUnit });
+  return days + dayUnit + ' ' + (inHours(safe) % 24) + hourUnit;
+}
+function workdayClock({ now, startMinutes, endMinutes, calendar }) {
+  const date = CivilDate.fromDate(now);
+  const off = { phase: 'off', worked: 0, remaining: 0, isWorkday: false };
+  if (!calendar.isWorkday(date)) return off;
+  if (endMinutes - startMinutes <= 0) return off;
+  const start = date.atMinutes(startMinutes), end = date.atMinutes(endMinutes);
+  if (now < start) return { phase: 'before', worked: 0, remaining: end - start, isWorkday: true };
+  if (!(now < end)) return { phase: 'after', worked: 1, remaining: 0, isWorkday: true };
+  return { phase: 'during', worked: Math.min(1, Math.max(0, (now - start) / (end - start))), remaining: end - now, isWorkday: true };
+}
+
+/* ===== lib/settings/settings_store.dart helpers ===== */
+function parseUserDecimal(raw) {
+  const trimmed = raw.trim().split(' ').join('').split('\u00a0').join('');
+  if (!trimmed) return { valid: false };
+  let normalized = trimmed;
+  const comma = normalized.includes(','), dot = normalized.includes('.');
+  if (comma && dot) normalized = normalized.split(',').join('');
+  else if (comma) { const pieces = normalized.split(','); normalized = (pieces.length === 2 && pieces[1].length === 3) ? pieces.join('') : normalized.split(',').join('.'); }
+  try { const v = R.dec(normalized); if (v.cmp(R.zero) <= 0) return { valid: false }; return { valid: true, value: v, text: normalized }; }
+  catch (e) { return { valid: false }; }
+}
+function parseClock(raw) { const m = /^(\d{1,2}):(\d{2})$/.exec(raw.trim()); if (!m) return null; const h = +m[1], mi = +m[2]; if (h > 23 || mi > 59) return null; return h * 60 + mi; }
+function formatClock(min) { return pad2(Math.floor(min / 60)) + ':' + pad2(min % 60); }
+
+/* ===== lib/themes/hitall_gradient.dart + hitall_theme.dart ===== */
+const PRESETS = [[0xFFFFB25A, 0xFFE23B2F], [0xFF8EB4FF, 0xFFC06CFF], [0xFF3DDCB2, 0xFF2F6FE0], [0xFF7CFFB2, 0xFF5B6CFF], [0xFFF3EDE4, 0xFFB7A99A]];
+const SWATCHES = [0xFFFFB25A, 0xFFE23B2F, 0xFFFF6B8A, 0xFFC06CFF, 0xFF8EB4FF, 0xFF2F6FE0, 0xFF3DDCB2, 0xFF7CFFB2, 0xFFF3EDE4, 0xFFB7A99A];
+const hex = argb => '#' + (argb & 0xFFFFFF).toString(16).padStart(6, '0');
+const linear = (a, b) => `linear-gradient(135deg, ${hex(a)}, ${hex(b)})`;
+const fireTint = argb => [((argb >> 16) & 255) / 255, ((argb >> 8) & 255) / 255, (argb & 255) / 255];
+function mixHex(a, b, t) { const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+const PAL = {
+  island: { label: '#F4EFE8', value: '#FFFBF6', muted: '#D4CBC1', icon: '#F4EFE8', border: 'rgba(255,255,255,0.267)', shadow: '0 1px 10px rgba(0,0,0,0.6)' },
+  passion: { label: '#FFF3EA', value: '#FFFBF6', muted: '#FFE4D4', icon: '#FFF3EA', border: 'rgba(255,208,176,0.333)', shadow: '0 1px 10px rgba(42,6,4,0.8)' },
+  simple: { label: mixHex('#4A453E', '#161513', 0.55), value: '#161513', muted: mixHex('#6E675F', '#161513', 0.28), icon: '#161513', border: 'rgba(0,0,0,0.2)', shadow: 'none' },
+};
+
+/* ===== lib/settings/app_settings.dart (persisted in localStorage) ===== */
+const STORE_KEY = 'hitall-test-settings-v1';
+/* Widget background colours (Mac build). Text, ring and icons adapt to the luminance. */
+const BGS = {
+  white: { hex: '#FFFFFF', name: 'White' }, ivory: { hex: '#F6F1E7', name: 'Warm ivory' }, mist: { hex: '#ECEDEF', name: 'Light grey' },
+  blush: { hex: '#F7E3E0', name: 'Blush' }, sage: { hex: '#E2ECE3', name: 'Sage' }, sky: { hex: '#E1EBF6', name: 'Sky' }, lavender: { hex: '#EAE5F5', name: 'Lavender' },
+  navy: { hex: '#18212F', name: 'Deep navy' }, graphite: { hex: '#2A2B2F', name: 'Graphite' }, black: { hex: '#0E0E10', name: 'Black' },
+};
+const BG_ORDER = Object.keys(BGS);
+function defaults() {
+  return { version: 1, configured: false, region: 'gb-eng', monthlySalary: '0', startMinutes: 540, endMinutes: 1080, workDaysPerMonth: '21.75',
+    opacity: 1, theme: 'simple', language: 'en', alwaysOnTop: false, earningsView: 'today', face: 'time', accent: 'classic',
+    gradientStart: 0xFFFFB25A, gradientEnd: 0xFFE23B2F, background: 'white', fortuneButton: true, lastFortune: null, windowWidth: null, windowHeight: null };
+}
+function fromJson(j) {
+  const s = defaults();
+  let salary = R.zero; try { if (typeof j.monthlySalary === 'string') { salary = R.dec(j.monthlySalary); s.monthlySalary = j.monthlySalary; } } catch (e) {}
+  try { if (typeof j.workDaysPerMonth === 'string') { R.dec(j.workDaysPerMonth); s.workDaysPerMonth = j.workDaysPerMonth; } } catch (e) {}
+  s.configured = j.configured === true && salary.cmp(R.zero) > 0;
+  s.region = regionById(j.region || '');
+  if (Number.isInteger(j.startMinutes)) s.startMinutes = j.startMinutes;
+  if (Number.isInteger(j.endMinutes)) s.endMinutes = j.endMinutes;
+  s.opacity = Math.min(1, Math.max(0.4, typeof j.opacity === 'number' ? j.opacity : 1));
+  s.theme = ['simple', 'passion'].includes(j.theme) ? j.theme : 'simple';
+  s.language = ['en', 'zh', 'zh_Hant'].includes(j.language) ? j.language : 'en';
+  s.alwaysOnTop = j.alwaysOnTop === true;
+  s.earningsView = ['today', 'month'].includes(j.earningsView) ? j.earningsView : 'today';
+  s.face = ['time', 'money'].includes(j.face) ? j.face : 'time';
+  if (Number.isInteger(j.gradientStart)) s.gradientStart = j.gradientStart;
+  if (Number.isInteger(j.gradientEnd)) s.gradientEnd = j.gradientEnd;
+  s.theme = 'simple'; // Passion/fire mode was replaced by the fortune draw; saved 'passion' migrates to simple
+  s.fortuneButton = j.fortuneButton !== false;
+  s.lastFortune = typeof j.lastFortune === 'string' && /^(neutral|good|bad|you):\d+$/.test(j.lastFortune) ? j.lastFortune : null;
+  s.background = Object.prototype.hasOwnProperty.call(BGS, j.background) ? j.background : 'white';
+  s.windowWidth = typeof j.windowWidth === 'number' ? j.windowWidth : null;
+  s.windowHeight = typeof j.windowHeight === 'number' ? j.windowHeight : null;
+  return s;
+}
+const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hitall) || null;
+function load() { try { const raw = NATIVE ? (window.__HITALL_SETTINGS__ || null) : localStorage.getItem(STORE_KEY); return raw ? fromJson(JSON.parse(raw)) : defaults(); } catch (e) { return defaults(); } }
+function save() { try { const data = JSON.stringify(S, null, 2); if (NATIVE) NATIVE.postMessage({ type: 'save', data }); else localStorage.setItem(STORE_KEY, data); } catch (e) {} }
+let S = load();
+let showingSettings = !S.configured;
+let reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function earningsAt(t) {
+  if (!S.configured || R.dec(S.monthlySalary).cmp(R.zero) <= 0) return null;
+  return computeEarnings({ monthlySalary: R.dec(S.monthlySalary), workDaysPerMonth: R.dec(S.workDaysPerMonth), startMinutes: S.startMinutes, endMinutes: S.endMinutes, now: t, calendar: LIB[S.region] });
+}
+function update(patch) { Object.assign(S, patch); save(); render(); }
+
+/* ===== Simulated clock (test only) ===== */
+const CLK = { live: true, base: Date.now(), t0: performance.now(), speed: 1, paused: false };
+function now() {
+  if (CLK.live && CLK.speed === 1 && !CLK.paused) return new Date();
+  return new Date(Math.floor(CLK.base + (CLK.paused ? 0 : (performance.now() - CLK.t0) * CLK.speed)));
+}
+function setSim(ms) { CLK.live = false; CLK.base = ms; CLK.t0 = performance.now(); CLK.paused = false; refreshAll(); }
+function setSpeed(s) { const cur = now().getTime(); CLK.base = cur; CLK.t0 = performance.now(); CLK.speed = s; if (s !== 1) CLK.live = false; refreshAll(); }
+</script>
+<script>
+"use strict";
+/* ===== HITALL Mac widget UI (refined). Logic lives in part2 (ported from the Dart sources). ===== */
+function post(msg) { try { if (NATIVE) NATIVE.postMessage(msg); } catch (e) {} }
+function renderDebug() {}
+function refreshAll() { tickWidget(); }
+const __update = update;
+update = function (patch) { __update(patch); if ('alwaysOnTop' in patch) post({ type: 'pin', value: !!S.alwaysOnTop }); };
+
+const ICON = {
+  money: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Zm1.5 0v11h15v-11h-15ZM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z',
+  clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 1.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm.75 3V12l3 1.8-.75 1.3-3.75-2.25V7.5h1.5Z',
+  fire: 'M12 2.5c.4 2.6 1.9 4.2 3.4 5.8 1.6 1.7 3.1 3.4 3.1 6.2A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.5c0-2.2 1-3.9 2.4-5.2.2 1.4.8 2.5 1.9 3.2-.3-3.6 1.1-7.1 2.2-10Zm.6 8.8c-.8 1.4-2.6 2.4-2.6 4.6a2 2 0 0 0 4 0c0-1.7-.9-2.9-1.4-4.6Z',
+  pin: 'M15.5 3 21 8.5l-1.1 1.1-1-.4-3.5 3.5.3 3.3-1.2 1.2-3.1-3.1L6 19.5 4.5 18l5.4-5.4-3.1-3.1L8 8.3l3.3.3 3.5-3.5-.4-1L15.5 3Z',
+  gear: 'M10.6 2.5h2.8l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.4 2.4-1.8 1.5c.1.6.1 1.2 0 1.9l1.8 1.5-1.4 2.4-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3h-2.8l-.4-2.3c-.6-.2-1.1-.5-1.6-.9l-2.2.8-1.4-2.4 1.8-1.5a5.4 5.4 0 0 1 0-1.9L5 7.3l1.4-2.4 2.2.8c.5-.4 1-.7 1.6-.9l.4-2.3ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+};
+const ico = p => `<svg viewBox="0 0 24 24"><path fill="currentColor" d="${p}"/></svg>`;
+/* macOS-style window buttons (close / minimise / zoom), grey until the group is hovered */
+const TL_GLYPH = {
+  close: '<svg viewBox="0 0 8 8"><path d="M2.1 2.1l3.8 3.8M5.9 2.1L2.1 5.9" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>',
+  minimize: '<svg viewBox="0 0 8 8"><path d="M1.6 4h4.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  zoom: '<svg viewBox="0 0 8 8"><path d="M1.9 6.1V3.1l3 3Z M6.1 1.9v3l-3-3Z" fill="currentColor"/></svg>',
+};
+function lightsHtml(inline) {
+  return `<div class="lights${inline ? ' inline' : ''}">${['close', 'minimize', 'zoom'].map(k => `<button class="tl tl-${k}" data-win="${k}" title="${esc(L(k === 'close' ? 'tooltipClose' : k === 'minimize' ? 'tooltipMinimize' : 'tooltipZoom'))}">${TL_GLYPH[k]}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-win]'); if (!b) return;
+  e.stopPropagation();
+  const k = b.dataset.win;
+  post({ type: k });
+  if (!NATIVE && k === 'close') window.close();
+}, true);
+const XSVG = '<svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#4d0000" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const win = document.getElementById('win'), frame = document.getElementById('frame'), bg = document.getElementById('bg'), glowEl = document.getElementById('glow');
+let openMenu = null, lastMode = null, form = null, fortune = null;
+
+/* ----- extra strings for the Mac build (all three languages) ----- */
+const XL = {
+  en: { fridayToday: 'Friday today', dayOne: 'day', dayMany: 'days', background: 'Background', accentRing: 'Ring gradient', tooltipClose: 'Quit', tooltipMinimize: 'Minimise', tooltipZoom: 'Zoom', sectionWork: 'Work', sectionLook: 'Appearance', done: 'Done', closeHint: 'The ✕ button or ⌘Q quits HITALL. Settings stay on this Mac.', schedule: 'Hours', salaryShort: 'Monthly salary', daysShort: 'Pay days / month', currencyLbl: 'Currency' },
+  zh: { fridayToday: '今天周五', dayOne: '天', dayMany: '天', background: '背景', accentRing: '圆环渐变', tooltipClose: '退出', tooltipMinimize: '最小化', tooltipZoom: '放大', sectionWork: '工作', sectionLook: '外观', done: '完成', closeHint: '点左上角 ✕ 或按 ⌘Q 退出 HITALL，设置保存在这台 Mac 上。', schedule: '工作时间', salaryShort: '税前月薪', daysShort: '每月计薪天数', currencyLbl: '货币' },
+  zh_TW: { fridayToday: '今天週五', dayOne: '天', dayMany: '天', background: '背景', accentRing: '圓環漸變', tooltipClose: '結束', tooltipMinimize: '最小化', tooltipZoom: '放大', sectionWork: '工作', sectionLook: '外觀', done: '完成', closeHint: '點左上角 ✕ 或按 ⌘Q 結束 HITALL，設定保存在這部 Mac 上。', schedule: '工作時間', salaryShort: '稅前月薪', daysShort: '每月計薪天數', currencyLbl: '貨幣' },
+};
+Object.keys(XL).forEach(k => Object.assign(L10N[k], XL[k]));
+function daysText(n) { return S.language === 'en' ? `${n} ${n === 1 ? L('dayOne') : L('dayMany')}` : `${n}${L('dayOne')}`; }
+
+/* Top line: days only. Friday shows "Friday today"; after Friday clock-out the weekend label (weekendCountdown). */
+function fridayText(t) {
+  const wk = weekendCountdown({ now: t, endMinutes: S.endMinutes });
+  if (wk.isWeekend) return L('weekendNow');
+  const n = 5 - CivilDate.fromDate(t).weekday;
+  return n <= 0 ? L('fridayToday') : `${L('untilFriday')} · ${daysText(n)}`;
+}
+function holidayText(h) {
+  if (h.kind === 'today') return L('holidayOn', { name: nameFor(h.span, S.language) });
+  if (h.kind === 'upcoming') {
+    const days = inDays(Math.max(0, h.remaining));
+    return nameFor(h.span, S.language) + ' · ' + (days >= 1 ? daysText(days) : formatCountdown(h.remaining, { dayUnit: L('countdownDayUnit') }));
+  }
+  return L('noHoliday');
+}
+
+/* ----- colours ----- */
+function rgbOf(hex6) { return [1, 3, 5].map(i => parseInt(hex6.substr(i, 2), 16)); }
+function lumOf(hex6) { const c = rgbOf(hex6).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+function contrast(a, b) { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function hexA(argb, a) { return `rgba(${(argb >> 16) & 255},${(argb >> 8) & 255},${argb & 255},${a})`; }
+function palette() {
+  const bgHex = BGS[S.background].hex;
+  const light = lumOf(bgHex) > 0.35;
+  const fg = light ? '#1D1D1F' : '#F5F5F7';
+  const [r, g, b] = rgbOf(fg);
+  return {
+    light, bgHex, fg,
+    muted: `rgba(${r},${g},${b},${light ? 0.55 : 0.62})`, faint: `rgba(${r},${g},${b},.32)`,
+    track: light ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.12)', hair: light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.09)',
+    chip: light ? 'rgba(118,118,128,.12)' : 'rgba(255,255,255,.10)', segOn: light ? '#FFFFFF' : 'rgba(255,255,255,.20)',
+    halo: 'none',
+    glow1: light ? hexA(S.gradientStart, .26) : hexA(S.gradientStart, .20), glow2: light ? hexA(S.gradientEnd, .09) : 'rgba(255,255,255,.06)',
+    spec1: light ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.30)', spec2: light ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.08)', specblend: light ? 'normal' : 'screen',
+    rimc: light ? hexA(S.gradientEnd, .9) : 'rgba(255,255,255,.85)', rimd: light ? hexA(S.gradientStart, .25) : 'rgba(255,255,255,.18)',
+    card2: light ? '#FFFFFF' : (bgHex === '#0E0E10' ? '#1C1C1F' : 'rgba(255,255,255,.07)'),
+    sbg: light ? '#F2F2F5' : '#1C1C1E', card: light ? '#FFFFFF' : '#2C2C2E',
+    pop: light ? 'rgba(255,255,255,.94)' : 'rgba(44,44,46,.94)', popfg: light ? '#1D1D1F' : '#F5F5F7',
+  };
+}
+function applyPalette() {
+  const P = palette(); const st = document.documentElement.style;
+  st.setProperty('--fg', P.fg); st.setProperty('--muted', P.muted); st.setProperty('--faint', P.faint); st.setProperty('--track', P.track);
+  st.setProperty('--hair', P.hair); st.setProperty('--chip', P.chip); st.setProperty('--seg-on', P.segOn); st.setProperty('--halo', P.halo);
+  st.setProperty('--glow1', P.glow1); st.setProperty('--glow2', P.glow2); st.setProperty('--rimc', P.rimc); st.setProperty('--spec1', P.spec1); st.setProperty('--spec2', P.spec2); st.setProperty('--specblend', P.specblend); st.setProperty('--rimd', P.rimd); st.setProperty('--card2', P.card2);
+  st.setProperty('--sbg', P.sbg); st.setProperty('--card', P.card); st.setProperty('--pop', P.pop); st.setProperty('--popfg', P.popfg);
+  win.classList.toggle('light', P.light);
+  if (typeof paintGlowVars === 'function') paintGlowVars(P);
+  const settings = showingSettings || !S.configured;
+  const [r, g, b] = rgbOf(P.bgHex);
+  bg.style.backgroundColor = settings ? P.sbg : `rgba(${r},${g},${b},${S.opacity})`;
+  document.documentElement.lang = S.language === 'en' ? 'en' : 'zh';
+  return P;
+}
+function sizeVars() {
+  const w = win.clientWidth, h = win.clientHeight;
+  const settings = showingSettings || !S.configured;
+  const r = settings ? 14 : Math.max(10, Math.min(22, Math.min(w, h) * 0.085));
+  document.documentElement.style.setProperty('--r', r + 'px');
+  const compact = !settings && (w < 330 || h < 200);
+  const tiny = !settings && (w < 190 || h < 118);
+  win.classList.toggle('compact', compact); win.classList.toggle('tiny', tiny); win.classList.toggle('narrow', !settings && w < 260);
+  return { w, h, r, compact, tiny };
+}
+
+/* ----- window mode ----- */
+function applyWindowMode() {
+  const mode = showingSettings || !S.configured ? 'settings' : fortune ? 'fortune' : 'widget';
+  if (mode === lastMode) return;
+  lastMode = mode;
+  win.classList.toggle('settings', mode === 'settings');
+  post({ type: 'resize', mode, w: mode === 'settings' ? 420 : mode === 'fortune' ? 340 : 0, h: mode === 'settings' ? 640 : mode === 'fortune' ? 300 : 0 });
+}
+function render() {
+  applyWindowMode();
+  applyPalette();
+  sizeVars();
+  if (showingSettings || !S.configured) { fortune = null; renderSettings(); } else if (fortune) renderFortune(); else renderWidget();
+}
+
+/* ----- widget ----- */
+function chromeHtml() {
+  const showingTime = S.face === 'time';
+  const langLabel = { en: 'EN', zh: '简', zh_Hant: '繁' }[S.language];
+  const bgHex = BGS[S.background].hex;
+  let pop = '';
+  if (openMenu === 'lang') pop = `<div class="pop" data-pop>${['en', 'zh', 'zh_Hant'].map(c => `<div class="item" data-lang="${c}"><span>${esc(L(c === 'en' ? 'languageEn' : c === 'zh' ? 'languageZh' : 'languageZhHant'))}</span><span class="ck">${S.language === c ? '✓' : ''}</span></div>`).join('')}</div>`;
+  if (openMenu === 'col') pop = `<div class="pop" data-pop>
+      <div class="sec">${esc(L('background'))}</div>
+      <div class="sw">${BG_ORDER.map(k => `<div data-bg="${k}" title="${esc(BGS[k].name)}" class="${S.background === k ? 'on' : ''}" style="background:${BGS[k].hex}"></div>`).join('')}</div>
+      <div class="sec">${esc(L('accentRing'))}</div>
+      <div class="gp">${PRESETS.map((p, i) => `<div data-preset="${i}" class="${p[0] === S.gradientStart && p[1] === S.gradientEnd ? 'on' : ''}" style="background:${linear(p[0], p[1])}"></div>`).join('')}</div>
+    </div>`;
+  return `${lightsHtml(false)}
+    <div class="chrome">
+      <button class="ib" id="tbFace" title="${esc(showingTime ? L('tooltipShowMoney') : L('tooltipShowTime'))}">${ico(showingTime ? ICON.money : ICON.clock)}</button>
+      <button class="ib ${openMenu === 'lang' ? 'open' : ''}" id="tbLang" title="${esc(L('tooltipLanguage'))}">${langLabel}</button>
+      <button class="ib ${openMenu === 'col' ? 'open' : ''}" id="tbCol" title="${esc(L('tooltipColor'))}"><span class="dot" style="background:conic-gradient(from 210deg, ${hex(S.gradientStart)}, ${hex(S.gradientEnd)}, ${bgHex} 70%, ${hex(S.gradientStart)})"></span></button>
+      ${S.fortuneButton ? `<button class="ib" id="tbFortune" title="${esc(L('tooltipFortune'))}">${FORTUNE_ICON}</button>` : ''}
+      <button class="ib ${S.alwaysOnTop ? 'pinned' : ''}" id="tbPin" title="${esc(S.alwaysOnTop ? L('tooltipUnpin') : L('tooltipPin'))}">${ico(ICON.pin)}</button>
+      <button class="ib" id="tbSettings" title="${esc(L('tooltipSettings'))}">${ico(ICON.gear)}</button>
+    </div>${pop}`;
+}
+function renderWidget() {
+  form = null;
+  const time = S.face === 'time';
+  const face = time
+    ? `<div class="face" id="face">
+         <div class="cap hide-compact" id="fTop"></div>
+         <div class="center" id="fCenter"></div>
+         <div class="cap hide-compact" id="fBottom"></div>
+       </div>`
+    : `<div class="face" id="face">
+         <div class="center" id="mCenter" style="flex-direction:column">
+           <div class="cap" id="mCap">${esc(S.earningsView === 'today' ? L('earnedToday') : L('earnedMonth'))}</div>
+           <div class="num" id="mNum"></div>
+           <div class="scope" id="mScope"><span data-view="today" class="${S.earningsView === 'today' ? 'on' : ''}">${esc(L('viewToday'))}</span><span data-view="month" class="${S.earningsView === 'month' ? 'on' : ''}">${esc(L('viewMonth'))}</span></div>
+         </div>
+       </div>`;
+  frame.innerHTML = face + chromeHtml();
+  const $ = id => document.getElementById(id);
+  $('tbFace').onclick = () => update({ face: time ? 'money' : 'time' });
+  $('tbLang').onclick = e => { e.stopPropagation(); openMenu = openMenu === 'lang' ? null : 'lang'; render(); };
+  $('tbCol').onclick = e => { e.stopPropagation(); openMenu = openMenu === 'col' ? null : 'col'; render(); };
+  if ($('tbFortune')) $('tbFortune').onclick = e => { e.stopPropagation(); openFortune(); };
+  $('tbPin').onclick = () => update({ alwaysOnTop: !S.alwaysOnTop });
+  $('tbSettings').onclick = () => { showingSettings = true; openMenu = null; render(); };
+  frame.querySelectorAll('[data-pop]').forEach(el => el.onclick = e => e.stopPropagation());
+  frame.querySelectorAll('[data-lang]').forEach(el => el.onclick = () => { openMenu = null; update({ language: el.dataset.lang }); });
+  frame.querySelectorAll('[data-bg]').forEach(el => el.onclick = () => update({ background: el.dataset.bg }));
+  frame.querySelectorAll('[data-preset]').forEach(el => el.onclick = () => { const p = PRESETS[+el.dataset.preset]; update({ gradientStart: p[0], gradientEnd: p[1] }); });
+  frame.querySelectorAll('[data-view]').forEach(el => el.onclick = () => update({ earningsView: el.dataset.view }));
+  tickWidget();
+}
+function fitFont(el, maxW, maxH, start) { // largest font size <= start that fits maxW x maxH
+  el.style.fontSize = start + 'px';
+  const w = el.scrollWidth || 1, h = el.offsetHeight || 1;
+  const k = Math.min(1, maxW / w, maxH / h);
+  el.style.fontSize = Math.max(8, Math.floor(start * k * 10) / 10) + 'px';
+}
+function ringSvg(size, v, stroke) {
+  const r = size / 2 - stroke / 2 - 3, c = size / 2, C = 2 * Math.PI * r;
+  const g0 = hex(S.gradientStart), g1 = hex(S.gradientEnd);
+  let arc = '';
+  if (v !== null && v > 0) {
+    const vv = Math.min(1, v);
+    const a = -Math.PI / 2 + vv * 2 * Math.PI;
+    arc = `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="url(#rg)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${vv >= 1 ? C + 1 : vv * C} ${C + 1}" transform="rotate(-90 ${c} ${c})"/>`;
+    if (vv < 1) arc += `<circle cx="${c + r * Math.cos(a)}" cy="${c + r * Math.sin(a)}" r="${stroke * 1.7}" fill="${g1}" stroke="${BGS[S.background].hex}" stroke-width="${Math.max(1, stroke * 0.6)}"/>`;
+  }
+  return `<svg viewBox="0 0 ${size} ${size}"><defs><linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${size}" y2="${size}"><stop offset="0" stop-color="${g0}"/><stop offset="1" stop-color="${g1}"/></linearGradient></defs>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>${arc}</svg>`;
+}
+function tickWidget() {
+  if (showingSettings || !S.configured || fortune) return;
+  const t = now(); const cal = LIB[S.region];
+  const { w, h, compact, tiny } = sizeVars();
+  const k = Math.min(w / 480, h / 280);
+  const capSize = Math.max(8.5, Math.min(13, 10.5 * Math.max(k, 0.85)));
+  document.querySelectorAll('.cap').forEach(el => el.style.fontSize = capSize + 'px');
+  if (S.face === 'time') {
+    const top = document.getElementById('fTop'), bottom = document.getElementById('fBottom'), center = document.getElementById('fCenter');
+    if (!center) return;
+    const wd = workdayClock({ now: t, startMinutes: S.startMinutes, endMinutes: S.endMinutes, calendar: cal });
+    const weekend = weekendCountdown({ now: t, endMinutes: S.endMinutes });
+    const isNum = wd.phase === 'before' || wd.phase === 'during';
+    const hero = wd.phase === 'off' ? (weekend.isWeekend ? L('weekendNow') : L('alreadyOff')) : wd.phase === 'after' ? L('alreadyOff') : formatCountdown(wd.remaining, { dayUnit: L('countdownDayUnit') });
+    const showPct = wd.isWorkday;
+    const pctText = Math.round(wd.worked * 100) + '%';
+    top.textContent = fridayText(t);
+    bottom.textContent = holidayText(holidayLine({ now: t, calendar: cal }));
+    top.style.marginTop = Math.max(12, 16 * k) + 'px'; bottom.style.marginBottom = Math.max(12, 15 * k) + 'px';
+    top.style.maxWidth = (w - 150) + 'px';
+    const key = (compact ? 'c' : 'r') + (tiny ? 't' : '') + isNum + showPct;
+    if (center.dataset.key !== key) {
+      center.dataset.key = key;
+      center.innerHTML = compact
+        ? `<div style="display:flex;flex-direction:column;align-items:center;gap:${tiny ? 2 : 6}px">
+             ${tiny ? '' : `<div class="cap" id="fLabel"></div>`}
+             <div class="num ${isNum ? '' : 'word'}" id="fHero"></div></div>
+           ${showPct ? '<div class="bar"><i id="fBar"></i></div>' : ''}`
+        : `<div class="ring" id="fRing"><div id="fSvg"></div><div class="in">
+             ${isNum ? '<div class="cap" id="fLabel"></div>' : ''}
+             <div class="num ${isNum ? '' : 'word'}" id="fHero"></div>
+             ${showPct ? '<div class="pct" id="fPct"></div>' : ''}</div></div>`;
+    }
+    const heroEl = document.getElementById('fHero'); heroEl.textContent = hero;
+    const label = document.getElementById('fLabel');
+    if (compact) {
+      if (label) { label.textContent = isNum ? (showPct ? `${L('leftToday')} · ${pctText}` : L('leftToday')) : (showPct ? pctText : ''); label.style.fontSize = Math.max(8.5, Math.min(11, h * 0.075)) + 'px'; }
+      fitFont(heroEl, w - 36, h * (tiny ? 0.5 : 0.38), Math.min(h * (tiny ? 0.4 : 0.34), 120));
+      const bar = document.getElementById('fBar');
+      if (bar) { bar.style.width = (wd.worked * 100) + '%'; bar.style.background = linear(S.gradientStart, S.gradientEnd); }
+    } else {
+      const avail = Math.min(center.clientWidth, center.clientHeight);
+      const ring = Math.max(80, Math.min(560, avail * 0.96));
+      const stroke = Math.max(1.5, Math.min(3.2, ring * 0.012));
+      const ringEl = document.getElementById('fRing'); ringEl.style.width = ring + 'px'; ringEl.style.height = ring + 'px';
+      document.getElementById('fSvg').innerHTML = ringSvg(ring, showPct ? wd.worked : null, stroke);
+      if (label) { label.textContent = L('leftToday'); label.style.fontSize = Math.max(8, Math.min(12, ring * 0.052)) + 'px'; label.style.marginBottom = (ring * 0.02) + 'px'; }
+      fitFont(heroEl, ring * 0.74, ring * 0.3, ring * (isNum ? 0.215 : 0.2));
+      const pct = document.getElementById('fPct');
+      if (pct) { pct.textContent = pctText; pct.style.fontSize = Math.max(9, Math.min(15, ring * 0.06)) + 'px'; pct.style.marginTop = (ring * 0.03) + 'px'; }
+    }
+  } else {
+    const num = document.getElementById('mNum'); if (!num) return;
+    const e = earningsAt(t); const sym = REGIONS[S.region].symbol;
+    const txt = e === null ? sym + '0.00' : formatMoney(S.earningsView === 'today' ? e.today : e.month, { locale: intlLocaleFor(S.language), symbol: sym });
+    num.innerHTML = `<span class="cur">${esc(sym)}</span>${esc(txt.slice(sym.length))}`;
+    const cap = document.getElementById('mCap');
+    cap.style.display = tiny ? 'none' : ''; cap.style.marginBottom = Math.max(4, 10 * k) + 'px';
+    fitFont(num, w - 48, h * (compact ? 0.4 : 0.3), Math.min(h * (compact ? 0.4 : 0.3), 120));
+    const scope = document.getElementById('mScope'); scope.style.marginTop = Math.max(6, 16 * k) + 'px';
+    scope.style.display = tiny ? 'none' : '';
+  }
+}
+
+/* ----- settings ----- */
+function hoursLineFor(st, en) {
+  if (st === null || en === null || en <= st) return null;
+  const m = en - st;
+  return m % 60 === 0 ? L('hoursSummaryExact', { hours: Math.floor(m / 60) }) : L('hoursSummary', { hours: Math.floor(m / 60), minutes: m % 60 });
+}
+function renderSettings() {
+  if (!form) form = { region: S.region, salary: S.configured ? S.monthlySalary : '', start: formatClock(S.startMinutes), end: formatClock(S.endMinutes), days: S.workDaysPerMonth, err: {} };
+  const country = form.region === 'hk' ? 'hk' : form.region === 'cn' ? 'cn' : form.region === 'ca' ? 'ca' : 'uk';
+  const currency = { hk: L('currencyHkd'), cn: L('currencyCny'), ca: L('currencyCad') }[form.region] || L('currencyGbp');
+  const sym = REGIONS[form.region].symbol;
+  const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+  const seg = (attr, cur, items) => `<div class="segc">${items.map(([v, label]) => `<button data-${attr}="${v}" class="${cur === v ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`;
+  const err = k => form.err[k] ? `<div class="err-t">${esc(form.err[k])}</div>` : '';
+  const scroll = frame.querySelector('.settings') ? frame.querySelector('.settings').scrollTop : 0;
+  frame.innerHTML = `<div class="settings">
+    <div class="s-head">${lightsHtml(true)}<h1>${esc(L('settingsTitle'))}</h1>${S.configured ? `<button class="done" id="sBack">${esc(L('done'))}</button>` : ''}</div>
+    <div class="lead">${esc(L('settingsLead'))}</div>
+    <div class="gt">${esc(L('sectionWork'))}</div>
+    <div class="card">
+      <div class="row"><label>${esc(L('region'))}</label><select class="field" id="sCountry">${opt('uk', country, L('regionUk'))}${opt('ca', country, L('regionCa'))}${opt('hk', country, L('regionHk'))}${opt('cn', country, L('regionCn'))}</select></div>
+      ${REGIONS[form.region].uk ? `<div class="row"><label>${esc(L('nation'))}</label><select class="field" id="sNation">${opt('gb-eng', form.region, L('nationEng'))}${opt('gb-sct', form.region, L('nationSct'))}${opt('gb-nir', form.region, L('nationNir'))}</select></div>` : ''}
+      <div class="row"><span class="lbl">${esc(L('currencyLbl'))}</span><span class="val">${esc(currency)}</span></div>
+      <div class="row"><label for="sSalary">${esc(L('salaryShort'))}</label><span class="money-field"><span>${esc(sym)}</span><input class="field ${form.err.salary ? 'err' : ''}" id="sSalary" inputmode="decimal" placeholder="${esc(L('salaryHint'))}" value="${esc(form.salary)}"></span></div>
+      <div class="row"><span class="lbl">${esc(L('schedule'))}</span><span class="times"><input class="field ${form.err.start ? 'err' : ''}" id="sStart" placeholder="09:00" value="${esc(form.start)}">–<input class="field ${form.err.end || form.err.order ? 'err' : ''}" id="sEnd" placeholder="18:00" value="${esc(form.end)}"></span></div>
+      <div class="row"><label for="sDays">${esc(L('daysShort'))}</label><input class="field ${form.err.days ? 'err' : ''}" id="sDays" inputmode="decimal" placeholder="${esc(L('workDaysHint'))}" value="${esc(form.days)}" style="width:80px"></div>
+    </div>
+    ${err('salary')}${err('start') || err('end')}${err('order')}${err('days')}
+    <div class="note"><span id="sHours">${esc(hoursLineFor(parseClock(form.start), parseClock(form.end)) || '')}</span>${hoursLineFor(parseClock(form.start), parseClock(form.end)) ? ' · ' : ''}${esc(L('lunchNote'))}</div>
+    <div class="note">${esc(L('workDaysHelp'))}</div>
+    <div class="gt">${esc(L('sectionLook'))}</div>
+    <div class="card">
+      <div class="row"><span class="lbl">${esc(L('language'))}</span>${seg('l', S.language, [['en', 'English'], ['zh', '简体'], ['zh_Hant', '繁體']])}</div>
+      <div class="row"><span class="lbl">${esc(L('fortuneSetting'))}</span>${seg('fb', S.fortuneButton ? 'on' : 'off', [['on', L('show')], ['off', L('hide')]])}</div>
+      <div class="row col"><span class="lbl">${esc(L('background'))}</span>
+        <div class="swrow">${BG_ORDER.map(k => `<div class="swatch ${S.background === k ? 'on' : ''}" data-bg="${k}" title="${esc(BGS[k].name)}" style="background:${BGS[k].hex}"></div>`).join('')}</div></div>
+      <div class="row col"><span class="lbl">${esc(L('accentRing'))}</span>
+        <div class="gbar" style="background:${linear(S.gradientStart, S.gradientEnd).replace('135deg', '90deg')}"></div>
+        <div class="swrow">${PRESETS.map((p, i) => `<div class="swatch ${p[0] === S.gradientStart && p[1] === S.gradientEnd ? 'on' : ''}" data-p="${i}" style="background:${linear(p[0], p[1])}"></div>`).join('')}</div>
+        <div class="sub">${esc(L('gradientFrom'))}</div>
+        <div class="swrow">${SWATCHES.map(c => `<div class="swatch ${c === S.gradientStart ? 'on' : ''}" data-from="${c}" style="background:${hex(c)};width:18px;height:18px"></div>`).join('')}</div>
+        <div class="sub">${esc(L('gradientTo'))}</div>
+        <div class="swrow">${SWATCHES.map(c => `<div class="swatch ${c === S.gradientEnd ? 'on' : ''}" data-to="${c}" style="background:${hex(c)};width:18px;height:18px"></div>`).join('')}</div></div>
+      <div class="row col"><span class="lbl">${esc(L('opacity'))} <span class="val" id="sOpVal">${Math.round(S.opacity * 100)}%</span></span><input type="range" id="sOpacity" min="0.4" max="1" step="0.01" value="${S.opacity}"></div>
+    </div>
+    <button class="save" id="sSave">${esc(L('save'))}</button>
+    <div class="foot">${esc(L('closeHint'))}</div>
+  </div>`;
+  const $ = id => document.getElementById(id);
+  frame.querySelector('.settings').scrollTop = scroll;
+  if ($('sBack')) $('sBack').onclick = () => { if (!S.configured) return; showingSettings = false; form = null; render(); };
+  frame.querySelectorAll('[data-l]').forEach(b => b.onclick = () => update({ language: b.dataset.l }));
+  frame.querySelectorAll('[data-fb]').forEach(b => b.onclick = () => update({ fortuneButton: b.dataset.fb === 'on' }));
+  frame.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => update({ background: b.dataset.bg }));
+  frame.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.p]; update({ gradientStart: p[0], gradientEnd: p[1] }); });
+  frame.querySelectorAll('[data-from]').forEach(b => b.onclick = () => update({ gradientStart: +b.dataset.from }));
+  frame.querySelectorAll('[data-to]').forEach(b => b.onclick = () => update({ gradientEnd: +b.dataset.to }));
+  $('sCountry').onchange = e => { const v = e.target.value; form.region = v === 'hk' ? 'hk' : v === 'cn' ? 'cn' : v === 'ca' ? 'ca' : (REGIONS[form.region].uk ? form.region : 'gb-eng'); render(); };
+  if ($('sNation')) $('sNation').onchange = e => { form.region = e.target.value; render(); };
+  $('sSalary').oninput = e => { const f = e.target.value.replace(/[^0-9., ]/g, ''); if (f !== e.target.value) e.target.value = f; form.salary = f; };
+  $('sSalary').onkeydown = e => { if (e.key === 'Enter') doSave(); };
+  const refreshHours = () => { $('sHours').textContent = hoursLineFor(parseClock(form.start), parseClock(form.end)) || ''; };
+  $('sStart').oninput = e => { form.start = e.target.value; refreshHours(); };
+  $('sEnd').oninput = e => { form.end = e.target.value; refreshHours(); };
+  $('sDays').oninput = e => { form.days = e.target.value; };
+  $('sOpacity').oninput = e => { S.opacity = Math.min(1, Math.max(0.4, +e.target.value)); save(); $('sOpVal').textContent = Math.round(S.opacity * 100) + '%'; };
+  $('sSave').onclick = doSave;
+}
+function doSave() {
+  const salary = parseUserDecimal(form.salary), days = parseUserDecimal(form.days);
+  const st = parseClock(form.start), en = parseClock(form.end);
+  const tooLarge = days.valid && days.value.cmp(R.int(31)) > 0;
+  form.err = {
+    salary: salary.valid ? null : L('salaryRequired'),
+    start: st === null ? L('timeInvalid') : null,
+    end: en === null ? L('timeInvalid') : null,
+    order: st !== null && en !== null && en <= st ? L('timeOrder') : null,
+    days: !days.valid || tooLarge ? L('workDaysInvalid') : null,
+  };
+  if (Object.values(form.err).some(Boolean)) { render(); return; }
+  showingSettings = false;
+  Object.assign(S, { configured: true, region: form.region, monthlySalary: salary.text, startMinutes: st, endMinutes: en, workDaysPerMonth: days.text });
+  save(); form = null; render();
+}
+document.addEventListener('click', () => { if (openMenu) { openMenu = null; render(); } });
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  if (e.target.closest('#grip')) { e.preventDefault(); post({ type: 'resizeStart' }); return; }
+  if (e.target.closest('button,input,select,textarea,a,label,.pop,.scope,.segc,.swrow,.swatch,.card,.save,.lead,.note,.tubewrap,.fres,.ftiny')) return;
+  post({ type: 'dragStart' });
+}, true);
+new ResizeObserver(() => { if (showingSettings || !S.configured) sizeVars(); else if (fortune) layoutFortune(); else tickWidget(); }).observe(win);
+</script>
+<script>
+"use strict";
+/* ===== Fortune draw (抽签) — replaces the old Passion/fire mode ===== */
+const FORTUNE_POOLS = {"en": {"neutral": ["Today looks a lot like yesterday. That's called stability.", "Drink water. Stand up now and then.", "The email will get answered. Just not right now.", "Today's coffee tastes like every other day's.", "Business as usual. Carry on as planned.", "What to have for lunch remains an open question.", "A message is on its way to you.", "The keyboard is still the keyboard.", "Today's progress bar is moving at normal speed.", "A good day to tidy your desk. Or not.", "Friday is right where it always is.", "The weather outside has nothing to do with your work.", "About half of today's to-do list will get done.", "Staying the course is also a choice.", "Someone is going to ask “got a sec?”", "The printer is in a so-so mood today.", "Time is passing at exactly one second per second.", "Today is good for writing things down.", "A medium-sized decision is waiting for you.", "Your computer may suggest an update.", "Today you look exactly like your badge photo.", "Lunch break: not long, not short. Just right.", "Some things don't need an answer today.", "The group chat will be busy. Most of it can wait.", "A good day to finish one small thing.", "The plant on your desk is still alive.", "Your calendar has some gaps and some plans."], "good": ["Smooth sailing today. Green lights all the way.", "Your odds of leaving on time just went way up.", "The meeting ends early.", "Today's bugs will show themselves.", "Good news is out for delivery.", "Lunch is going to be especially good.", "Everything is under control.", "Double productivity today.", "The hard problem will crack open.", "Someone is going to buy you a bubble tea.", "No waiting for the lift today.", "The file goes to the right person the first time.", "Inspiration arrives at 3 p.m. sharp.", "The reply you're waiting for arrives today.", "Today's workload is just right.", "The weekend is already waving at you.", "Fast Wi-Fi, fast progress.", "People will really listen to you today.", "The boss is in a great mood today.", "The build passes on the first try.", "Five minutes of slacking off today, completely unnoticed.", "Something that's dragged on for ages wraps up today.", "Good luck from morning to night. Open all day.", "A clear run home after work.", "Today's pay comes especially easy.", "Every meeting today ends with a decision.", "Afternoon snacks come in your favourite flavour."], "bad": ["Plenty of meetings today. Not many agendas.", "You may spill a little coffee. Use the lid.", "Right as you leave, someone will say “one quick thing”.", "The Wi-Fi is a bit moody today.", "Someone will hit “reply all”.", "The printer doesn't feel like working today.", "The requirements may change once more. Not a big deal.", "The lunch queue will be a bit long. Bring patience.", "The lift will stop at every single floor.", "Your spreadsheet formulas are feeling rebellious.", "You'll forget a password, then remember it.", "The meeting link may misbehave. Join five minutes early.", "Some biscuit crumbs will end up in your keyboard.", "A file will end up called “final_v3_really_final”.", "One more item will quietly join your to-do list.", "Friday looks close. It isn't quite.", "A few hiccups today. Restarting fixes about half.", "Whoever says “right away” today won't mean it.", "Your headphones will run low mid-meeting.", "Your takeaway may be ten minutes late.", "Inspiration is feeling a bit shy today.", "You might still be on mute while you're talking.", "You'll get sleepy this afternoon. Have coffee ready.", "Someone will find you five minutes before clock-out.", "There's slightly more work than it looks.", "A few small bumps. Nothing that changes the big picture."], "you": ["Your proposal is going to get approved today.", "Hang in there a little longer. You're doing great.", "People can see how hard you work.", "You deserve a really good coffee today.", "You're more capable than you think.", "Leave it to you and it'll be fine.", "Your presentation today is going to be great.", "Don't worry. You're ready.", "Every small thing you do counts.", "The suggestion you make today will be taken up.", "This team wouldn't be the same without you.", "It's fine to go slowly. You're still moving forward.", "The problem you fix today will help a lot of people.", "Tired? Take a break. You've earned it.", "Your idea is good. Say it out loud.", "You're shining today.", "You're very close to your goal.", "Your patience today will pay off.", "You'll crack that hard problem.", "Be kind to yourself. You deserve it.", "Your conversations today will go smoothly.", "Trust yourself. You made the right call.", "Friday will make up for this week's hard work.", "Someone is going to praise you today.", "Your next step will be better than this one.", "You're already doing great. Treat yourself after work."]}, "zh": {"neutral": ["今天和昨天差不多，这也是一种稳定。", "宜喝水，忌久坐。", "邮件会回的，只是不是现在。", "今天的咖啡和平时一样。", "一切照旧，按计划进行。", "中午吃什么，依然是个问题。", "有一条消息正在路上。", "键盘还是那个键盘。", "今天的进度条正常前进。", "适合整理桌面，或者不整理。", "周五还在原来的位置。", "窗外的天气与你的工作无关。", "今天的待办，大约会完成一半。", "保持现状，也是一种选择。", "有人会问你“在吗”。", "打印机今天心情一般。", "时间正以每秒一秒的速度流逝。", "今天适合把事情写下来。", "会有一个不大不小的决定等你做。", "电脑可能会提示你更新。", "今天的你，和工牌照片一样。", "午休不长不短，刚刚好。", "有些事今天不必有答案。", "群消息会很多，大部分可以先不看。", "今天适合把一件小事做完。", "工位上的绿植还活着。", "今天的日历有空白，也有安排。"], "good": ["今天会顺利，一路绿灯。", "准时下班的概率大幅提升。", "会议提前结束。", "今天的 bug 会自己现身。", "好消息正在派送中。", "午饭会特别好吃。", "一切都在掌控之中。", "今天效率翻倍。", "难题会迎刃而解。", "有人会请你喝奶茶。", "今天的电梯不用等。", "文件一次就发对了。", "灵感会在下午三点准时到达。", "你等的回复今天就到。", "今天的工作量刚刚好。", "周末已经在向你招手。", "网速飞快，进度飞快。", "今天说的话都会被认真听。", "老板今天心情很好。", "代码一次编译通过。", "今日宜摸鱼五分钟，且不被发现。", "一件拖了很久的事今天会结束。", "好运从早到晚，不打烊。", "下班路上一路畅通。", "今天的薪水赚得格外轻松。", "今天的会，都有结论。", "下午茶会有你喜欢的口味。"], "bad": ["今天会很多，议程很少。", "咖啡可能会洒一点，记得盖好杯盖。", "刚想下班，就会有人说“稍等一下”。", "今天的 Wi-Fi 有点小脾气。", "有一封邮件会被“回复全部”。", "打印机今天不想上班。", "需求可能会再改一版，问题不大。", "午饭排队稍长，带上耐心。", "电梯会在每一层都停一下。", "今天的表格公式有点叛逆。", "你会忘记一个密码，然后又想起来。", "会议链接可能打不开，提前五分钟进。", "键盘里会掉进一点饼干屑。", "文件名会变成“最终版_改3”。", "待办清单会悄悄多一条。", "周五看起来很近，其实还要再等等。", "有点小卡顿，重启能解决一半。", "今天说“马上”的人，不会马上。", "耳机电量会在会议中途告急。", "外卖可能会迟到十分钟。", "今天的灵感有点害羞。", "你说话时，静音键可能还开着。", "下午会有点困，提前备好咖啡。", "有人会在下班前五分钟找你。", "工作量比看起来多一点点。", "小插曲难免，不影响大局。"], "you": ["你今天的方案一定会过。", "再坚持一下，你已经做得很好了。", "你的努力，大家都看得见。", "今天的你，值得一杯好咖啡。", "你比自己想象的更厉害。", "这件事交给你，一定没问题。", "你今天的汇报会很精彩。", "别担心，你已经准备好了。", "你做的每一件小事都算数。", "你今天提的建议会被采纳。", "团队里少不了你。", "慢一点也没关系，你一直在前进。", "你今天解决的问题，会帮到很多人。", "累了就歇一下，你值得。", "你的想法很好，大胆说出来。", "今天的你，闪闪发光。", "你离目标只差一点点了。", "你今天的耐心会有回报。", "那个难题，你一定能搞定。", "对自己好一点，你值得。", "你今天的沟通会很顺利。", "相信自己，你做的决定是对的。", "这周的辛苦，周五都会补给你。", "今天会有人夸你。", "你的下一步，会比这一步更好。", "你已经很棒了，下班后好好奖励自己。"]}, "zh_TW": {"neutral": ["今天和昨天差不多，這也是一種穩定。", "宜喝水，忌久坐。", "郵件會回的，只是不是現在。", "今天的咖啡和平時一樣。", "一切照舊，按計劃進行。", "中午吃什麼，依然是個問題。", "有一條訊息正在路上。", "鍵盤還是那個鍵盤。", "今天的進度條正常前進。", "適合整理桌面，或者不整理。", "週五還在原來的位置。", "窗外的天氣與你的工作無關。", "今天的待辦，大約會完成一半。", "保持現狀，也是一種選擇。", "有人會問你“在嗎”。", "印表機今天心情一般。", "時間正以每秒一秒的速度流逝。", "今天適合把事情寫下來。", "會有一個不大不小的決定等你做。", "電腦可能會提示你更新。", "今天的你，和工牌照片一樣。", "午休不長不短，剛剛好。", "有些事今天不必有答案。", "群訊息會很多，大部分可以先不看。", "今天適合把一件小事做完。", "工位上的綠植還活著。", "今天的日曆有空白，也有安排。"], "good": ["今天會順利，一路綠燈。", "準時下班的機率大幅提升。", "會議提前結束。", "今天的 bug 會自己現身。", "好訊息正在派送中。", "午飯會特別好吃。", "一切都在掌控之中。", "今天效率翻倍。", "難題會迎刃而解。", "有人會請你喝奶茶。", "今天的電梯不用等。", "檔案一次就發對了。", "靈感會在下午三點準時到達。", "你等的回覆今天就到。", "今天的工作量剛剛好。", "週末已經在向你招手。", "網速飛快，進度飛快。", "今天說的話都會被認真聽。", "老闆今天心情很好。", "程式碼一次編譯透過。", "今日宜摸魚五分鐘，且不被發現。", "一件拖了很久的事今天會結束。", "好運從早到晚，不打烊。", "下班路上一路暢通。", "今天的薪水賺得格外輕鬆。", "今天的會，都有結論。", "下午茶會有你喜歡的口味。"], "bad": ["今天會很多，議程很少。", "咖啡可能會灑一點，記得蓋好杯蓋。", "剛想下班，就會有人說“稍等一下”。", "今天的 Wi-Fi 有點小脾氣。", "有一封郵件會被“回覆全部”。", "印表機今天不想上班。", "需求可能會再改一版，問題不大。", "午飯排隊稍長，帶上耐心。", "電梯會在每一層都停一下。", "今天的表格公式有點叛逆。", "你會忘記一個密碼，然後又想起來。", "會議連結可能打不開，提前五分鐘進。", "鍵盤裡會掉進一點餅乾屑。", "檔名會變成“最終版_改3”。", "待辦清單會悄悄多一條。", "週五看起來很近，其實還要再等等。", "有點小卡頓，重啟能解決一半。", "今天說“馬上”的人，不會馬上。", "耳機電量會在會議中途告急。", "外賣可能會遲到十分鐘。", "今天的靈感有點害羞。", "你說話時，靜音鍵可能還開著。", "下午會有點困，提前備好咖啡。", "有人會在下班前五分鐘找你。", "工作量比看起來多一點點。", "小插曲難免，不影響大局。"], "you": ["你今天的方案一定會過。", "再堅持一下，你已經做得很好了。", "你的努力，大家都看得見。", "今天的你，值得一杯好咖啡。", "你比自己想象的更厲害。", "這件事交給你，一定沒問題。", "你今天的彙報會很精彩。", "別擔心，你已經準備好了。", "你做的每一件小事都算數。", "你今天提的建議會被採納。", "團隊裡少不了你。", "慢一點也沒關係，你一直在前進。", "你今天解決的問題，會幫到很多人。", "累了就歇一下，你值得。", "你的想法很好，大膽說出來。", "今天的你，閃閃發光。", "你離目標只差一點點了。", "你今天的耐心會有回報。", "那個難題，你一定能搞定。", "對自己好一點，你值得。", "你今天的溝通會很順利。", "相信自己，你做的決定是對的。", "這周的辛苦，週五都會補給你。", "今天會有人誇你。", "你的下一步，會比這一步更好。", "你已經很棒了，下班後好好獎勵自己。"]}}; // { en|zh|zh_TW: { neutral:[], good:[], bad:[], you:[] } }, index-aligned across languages
+const FORTUNE_CATS = ['neutral', 'good', 'bad', 'you'];
+const FORTUNE_WEIGHTS = { neutral: 30, good: 30, bad: 20, you: 20 };
+const FORTUNE_ICON = '<svg class="fi" viewBox="0 0 24 24"><path d="M6.8 10.5h10.4l-1.15 9.6a1.2 1.2 0 0 1-1.2 1.05H9.15a1.2 1.2 0 0 1-1.2-1.05L6.8 10.5Z"/><path d="M9.6 10.5V5.2M12.2 10.5V3M14.6 10.5l1.4-5.4M7.4 14.6h9.2"/></svg>';
+const CHEV = '<svg viewBox="0 0 10 10"><path d="M6.5 1.5 3 5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const XL2 = {
+  en: { tooltipFortune: 'Draw a fortune', tapTube: 'Tap the tube', drawAgain: 'Draw again', back: 'Back', fortuneSetting: 'Fortune draw', show: 'Show', hide: 'Hide',
+    cat_neutral: 'Steady', cat_good: 'Good luck', cat_bad: 'Small snag', cat_you: 'For you', fortuneNo: 'No. {n}' },
+  zh: { tooltipFortune: '抽一支签', tapTube: '点一下签筒', drawAgain: '再抽一次', back: '返回', fortuneSetting: '抽签', show: '显示', hide: '隐藏',
+    cat_neutral: '中签', cat_good: '上签', cat_bad: '下签', cat_you: '专属签', fortuneNo: '第 {n} 签' },
+  zh_TW: { tooltipFortune: '抽一支籤', tapTube: '點一下籤筒', drawAgain: '再抽一次', back: '返回', fortuneSetting: '抽籤', show: '顯示', hide: '隱藏',
+    cat_neutral: '中籤', cat_good: '上籤', cat_bad: '下籤', cat_you: '專屬籤', fortuneNo: '第 {n} 籤' },
+};
+Object.keys(XL2).forEach(k => Object.assign(L10N[k], XL2[k]));
+
+/* crypto-backed uniform integer in [0, n) with rejection sampling (no modulo bias) */
+function randInt(n) {
+  const lim = Math.floor(4294967296 / n) * n, buf = new Uint32Array(1);
+  for (;;) { crypto.getRandomValues(buf); if (buf[0] < lim) return buf[0] % n; }
+}
+function pickCategory(r100) { let acc = 0; for (const c of FORTUNE_CATS) { acc += FORTUNE_WEIGHTS[c]; if (r100 < acc) return c; } return FORTUNE_CATS[FORTUNE_CATS.length - 1]; }
+function drawFortune(lastId, rand = randInt) {
+  const cat = pickCategory(rand(100));
+  const n = FORTUNE_POOLS.en[cat].length;
+  let idx = rand(n);
+  if (cat + ':' + idx === lastId && n > 1) idx = (idx + 1 + rand(n - 1)) % n; // never the same phrase twice in a row
+  return { cat, idx, id: cat + ':' + idx };
+}
+function fortuneNumber(p) { let off = 0; for (const c of FORTUNE_CATS) { if (c === p.cat) break; off += FORTUNE_POOLS.en[c].length; } return off + p.idx + 1; }
+function fortuneText(p) { const lk = S.language === 'zh_Hant' ? 'zh_TW' : S.language === 'zh' ? 'zh' : 'en'; return FORTUNE_POOLS[lk][p.cat][p.idx]; }
+function parseFortuneId(id) { const m = /^(neutral|good|bad|you):(\d+)$/.exec(id || ''); if (!m) return null; const idx = +m[2]; return idx < FORTUNE_POOLS.en[m[1]].length ? { cat: m[1], idx, id } : null; }
+
+/* ----- colours for the tube ----- */
+function mixHex(a, b, t) { const x = rgbOf(a), y = rgbOf(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function tubeSvg() {
+  const P = palette(), bgh = P.bgHex;
+  const body = P.light ? mixHex(bgh, '#FFFFFF', 0.6) : mixHex(bgh, '#FFFFFF', 0.09);
+  const inner = P.light ? mixHex(bgh, '#000000', 0.16) : mixHex(bgh, '#000000', 0.5);
+  const stick = P.light ? mixHex(bgh, '#8A7F70', 0.42) : mixHex(bgh, '#E8DFD0', 0.42);
+  const edge = P.light ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.16)';
+  const g0 = hex(S.gradientStart), g1 = hex(S.gradientEnd);
+  const glyph = S.language === 'en' ? '' : `<text x="50" y="108" text-anchor="middle" font-size="11" font-weight="300" fill="${P.muted}" style="letter-spacing:0;font-family:var(--font)">${S.language === 'zh' ? '签' : '籤'}</text>`;
+  const sticks = [[31, 30, 0], [37.5, 22, 0.03], [44, 27, 0.07], [56, 24, 0.02], [62.5, 19, 0.05], [69, 29, 0.01]]
+    .map(([x, top, d]) => `<g class="stk" style="--d:${d}s"><rect x="${x - 1.6}" y="${top}" width="3.2" height="${100 - top}" rx="1.6" fill="${stick}"/><rect x="${x - 1.6}" y="${top}" width="3.2" height="6" rx="1.6" fill="url(#fAcc)" opacity=".55"/></g>`).join('');
+  return `<svg viewBox="0 -22 100 172" aria-hidden="true"><defs>
+      <linearGradient id="fAcc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g0}"/><stop offset="1" stop-color="${g1}"/></linearGradient>
+      <linearGradient id="fShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="${P.light ? .06 : .25}"/><stop offset=".28" stop-color="#fff" stop-opacity="${P.light ? .7 : .10}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${P.light ? .09 : .32}"/></linearGradient>
+      <radialGradient id="fShadow"><stop offset="0" stop-color="#000" stop-opacity="${P.light ? .16 : .45}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="50" cy="143" rx="30" ry="4.5" fill="url(#fShadow)"/>
+    <g class="tg">
+      <ellipse cx="50" cy="56" rx="25" ry="5.5" fill="${inner}"/>
+      ${sticks}
+      <g class="drawn"><rect x="48.2" y="14" width="3.6" height="86" rx="1.8" fill="${stick}"/><rect x="48.2" y="14" width="3.6" height="16" rx="1.8" fill="url(#fAcc)"/>
+        <circle class="tipglow" cx="50" cy="16" r="6" fill="${g0}" opacity="0" style="filter:blur(3px)"/></g>
+      <path d="M25 56 L28.6 136 Q29 142 35 142 L65 142 Q71 142 71.4 136 L75 56 A25 5.5 0 0 1 25 56 Z" fill="${body}"/>
+      <path d="M25 56 L28.6 136 Q29 142 35 142 L65 142 Q71 142 71.4 136 L75 56 A25 5.5 0 0 1 25 56 Z" fill="url(#fShade)" stroke="${edge}" stroke-width=".6"/>
+      <ellipse cx="50" cy="56" rx="25" ry="5.5" fill="none" stroke="${edge}" stroke-width=".6"/>
+      <path d="M25.9 74 A24.1 5.2 0 0 0 74.1 74" fill="none" stroke="url(#fAcc)" stroke-width="1" opacity=".9"/>
+      ${glyph}
+    </g></svg>`;
+}
+
+/* ----- view ----- */
+/* Every size gets the tube + shake + rise sequence; small windows only scale the tube down (native also enlarges the window). */
+function fortuneModeFor(w, h) { return (w < 330 || h < 200) ? 'compact' : 'full'; }
+function fortuneMode() { const { w, h } = sizeVars(); return fortuneModeFor(w, h); }
+function clearFortuneTimers() { if (fortune) fortune.timers.forEach(clearTimeout); }
+function openFortune() { openMenu = null; fortune = { phase: 'idle', pick: null, timers: [], mode: null, log: ['idle'] }; render(); }
+function exitFortune() { clearFortuneTimers(); fortune = null; render(); }
+function resultHtml(p) {
+  return `<div class="fmeta"><span class="ftag ${p.cat}">${esc(L('cat_' + p.cat))}</span><span class="fno">${esc(L('fortuneNo', { n: fortuneNumber(p) }))}</span></div>
+    <div class="fphrase" id="fPhrase">${esc(fortuneText(p))}</div>`;
+}
+function renderFortune() {
+  const mode = fortuneMode(); fortune.mode = mode;
+  frame.style.setProperty('--acc-grad', linear(S.gradientStart, S.gradientEnd));
+  const close = lightsHtml(false);
+  const backBtn = `<button class="fback" id="fBack" title="${esc(L('back'))}">${CHEV}${esc(L('back'))}</button>`;
+  {
+    const result = fortune.phase === 'result' && fortune.pick;
+    frame.innerHTML = `<div class="fort">
+        <div class="tubewrap ${result ? 'risen dim' : ''}" id="tubeWrap" title="${esc(L('tapTube'))}" role="button">${tubeSvg()}</div>
+        <div class="cap fhint" id="fHint" style="${result ? 'opacity:0' : ''}">${esc(L('tapTube'))}</div>
+      </div>
+      ${result ? `<div class="fres" id="fRes">${resultHtml(fortune.pick)}<div class="fbtns"><button class="fbtn pri" id="fAgain">${esc(L('drawAgain'))}</button><button class="fbtn" id="fDone">${esc(L('back'))}</button></div></div>` : ''}
+      ${close}${result ? '' : backBtn}`;
+    document.getElementById('tubeWrap').onclick = e => { e.stopPropagation(); startDraw(); };
+    if (result) { document.getElementById('fAgain').onclick = e => { e.stopPropagation(); startDraw(); }; document.getElementById('fDone').onclick = exitFortune; }
+  }
+  const back = document.getElementById('fBack'); if (back) back.onclick = e => { e.stopPropagation(); exitFortune(); };
+  layoutFortune();
+}
+function layoutFortune() {
+  if (!fortune) return;
+  const mode = fortuneMode();
+  if (mode !== fortune.mode && (fortune.phase === 'idle' || fortune.phase === 'result')) { renderFortune(); return; }
+  const w = win.clientWidth, h = win.clientHeight;
+  const tw = document.getElementById('tubeWrap');
+  if (tw) {
+    const T = Math.max(56, mode === 'compact' ? Math.min(h * 0.86, w * 0.55 * 1.72) : Math.min(h * 0.7, 260, w * 0.6 * 1.72));
+    tw.style.height = T + 'px'; tw.style.width = (T * 100 / 172) + 'px';
+    const hint = document.getElementById('fHint'); if (hint) hint.style.fontSize = Math.max(9, Math.min(11.5, h * 0.04)) + 'px';
+  }
+  const ph = document.getElementById('fPhrase');
+  if (ph) ph.style.fontSize = (mode === 'compact' ? Math.max(11, Math.min(16, Math.min(w * 0.06, h * 0.1))) : Math.max(15, Math.min(23, Math.min(w, h) * 0.075))) + 'px';
+}
+function startDraw() {
+  if (!fortune || fortune.phase === 'shaking' || fortune.phase === 'rising') return;
+  clearFortuneTimers(); fortune.timers = [];
+  if (fortune.phase === 'result') { fortune.phase = 'idle'; fortune.log.push('idle'); renderFortune(); }
+  const tw = document.getElementById('tubeWrap'); if (!tw) return;
+  const pick = drawFortune(S.lastFortune); S.lastFortune = pick.id; save();
+  fortune.pick = pick; fortune.phase = 'shaking'; fortune.log.push('shaking');
+  const hint = document.getElementById('fHint'); if (hint) hint.style.opacity = '0';
+  void tw.offsetWidth; tw.classList.add('shaking');
+  const shakeMs = reduceMotion ? 220 : 1000, riseMs = reduceMotion ? 220 : 720;
+  fortune.timers.push(setTimeout(() => { tw.classList.remove('shaking'); tw.classList.add('risen'); fortune.phase = 'rising'; fortune.log.push('rising'); }, shakeMs));
+  fortune.timers.push(setTimeout(() => { fortune.phase = 'result'; fortune.log.push('result'); renderFortune(); }, shakeMs + riseMs));
+}
+
+/* ===== Pointer highlight: large feathered light + soft diagonal glass sheen + thin rim =====
+   Driven by normal pointer events AND by the native app (window.__hitallPointer), because WKWebView
+   in an inactive / non-key borderless window gets no mousemove/hover events of its own.
+   Every gradient uses many eased stops (no hard edge, no visible circle). */
+const GLOW = { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0, inside: false, native: false };
+function easedStops(rgbA, rgbB, maxA, from, to, n, pos) {
+  // alpha follows (1 - smoothstep)^1.8 from `from` to `to` (percent); colour drifts A -> B
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, ss = t * t * (3 - 2 * t), a = maxA * Math.pow(1 - ss, 1.8);
+    const c = rgbA.map((v, k) => Math.round(v + (rgbB[k] - v) * t));
+    out.push(`rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(4)}) ${pos(from + (to - from) * t)}`);
+  }
+  return out.join(', ');
+}
+const argbRgb = v => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+function paintGlowVars(P) {
+  const st = document.documentElement.style, W = [255, 255, 255];
+  const g0 = argbRgb(S.gradientStart), g1 = argbRgb(S.gradientEnd);
+  const pct = v => v.toFixed(1) + '%';
+  // broad glow: light bg -> gentle accent tint; dark bg -> warm-tinted white light
+  const ga = P.light ? mixRgb(g0, W, 0.15) : mixRgb(W, g0, 0.22), gb = P.light ? mixRgb(g1, W, 0.35) : mixRgb(W, g1, 0.35);
+  st.setProperty('--gstops', easedStops(ga, gb, P.light ? 0.40 : 0.30, 0, 100, 10, pct));
+  // diagonal sheen band centred on --band, feathered ±34%
+  const ba = P.light ? mixRgb(g0, W, 0.45) : W, bm = P.light ? 0.18 : 0.16;
+  const half = side => easedStops(ba, ba, bm, 0, 34, 7, v => `calc(var(--band, 50%) ${side} ${v.toFixed(1)}%)`).split(', ');
+  const up = half('+'), down = half('-').reverse();
+  st.setProperty('--bstops', down.concat(up.slice(1)).join(', '));
+  // soft vignette away from the cursor so the lit area reads (alpha rises with smoothstep, no edge)
+  const vs = []; for (let i = 0; i <= 10; i++) { const t = i / 10, ss = t * t * (3 - 2 * t); vs.push(`rgba(0,0,0,${((P.light ? 0.07 : 0.12) * Math.pow(ss, 1.3)).toFixed(4)}) ${pct(t * 100)}`); }
+  st.setProperty('--vstops', vs.join(', '));
+  // thin rim light fading along the border
+  const ra = P.light ? g1 : W, rb = P.light ? g0 : W;
+  st.setProperty('--rstops', easedStops(ra, rb, P.light ? 1 : 0.8, 0, 100, 9, pct));
+}
+function glowFrame() {
+  const w = win.clientWidth || 1, h = win.clientHeight || 1;
+  const nx = GLOW.cx / w, ny = GLOW.cy / h;
+  const st = win.style;
+  st.setProperty('--mx', GLOW.cx.toFixed(1) + 'px'); st.setProperty('--my', GLOW.cy.toFixed(1) + 'px');
+  st.setProperty('--ang', (112 + (nx - 0.5) * 26 - (ny - 0.5) * 10).toFixed(2) + 'deg'); // sheen tilts a little with the pointer
+  st.setProperty('--band', (20 + (nx * 0.65 + ny * 0.35) * 60).toFixed(2) + '%');
+}
+function glowSize() {
+  const w = win.clientWidth, h = win.clientHeight;
+  win.style.setProperty('--gw', Math.round(Math.max(200, w * 1.0)) + 'px'); win.style.setProperty('--gh', Math.round(Math.max(150, w * 0.75, h * 1.1)) + 'px');
+}
+function glowStep() {
+  GLOW.raf = 0;
+  const k = reduceMotion ? 0.35 : 0.12; // graceful lag; reduced motion follows more directly
+  GLOW.cx += (GLOW.tx - GLOW.cx) * k; GLOW.cy += (GLOW.ty - GLOW.cy) * k;
+  glowFrame();
+  if (Math.abs(GLOW.tx - GLOW.cx) > 0.3 || Math.abs(GLOW.ty - GLOW.cy) > 0.3) GLOW.raf = requestAnimationFrame(glowStep);
+}
+function glowMove(x, y) {
+  GLOW.tx = x; GLOW.ty = y;
+  if (!GLOW.inside) {
+    GLOW.inside = true; glowSize();
+    // start from the pointer (eased in by the 300ms fade), so the light never sweeps in from a corner
+    GLOW.cx = x; GLOW.cy = y; glowFrame();
+    win.classList.add('lit');
+  }
+  if (!GLOW.raf) GLOW.raf = requestAnimationFrame(glowStep);
+}
+function glowLeave() { GLOW.inside = false; win.classList.remove('lit'); }
+window.__hitallPointer = (x, y) => { GLOW.native = true; glowMove(+x, +y); };
+window.__hitallPointerLeave = () => glowLeave();
+win.addEventListener('pointermove', e => { const r = win.getBoundingClientRect(); glowMove(e.clientX - r.left, e.clientY - r.top); });
+document.documentElement.addEventListener('mouseleave', () => { if (!GLOW.native) glowLeave(); });
+new ResizeObserver(() => { if (GLOW.inside) glowSize(); }).observe(win);
+function loop() {}
+</script>
+<script>
+"use strict";
+render();
+post({ type: 'pin', value: !!S.alwaysOnTop });
+let lastSec = -1;
+setInterval(() => { const s = Math.floor(Date.now() / 1000); if (s !== lastSec) { lastSec = s; tickWidget(); } }, 100);
+</script>
+</body>
+</html>
