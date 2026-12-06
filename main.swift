@@ -59,10 +59,17 @@ final class PoseJSSink: NSObject {
     weak var webView: WKWebView?
     func send(_ json: String) {
         let js = "window.__hitallPoseFrame&&window.__hitallPoseFrame(" + json + ")"
-        let run = { [weak self] in
-            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        // Optional chaining on a Void method types the closure as () -> Void?, which
+        // DispatchQueue.async will not accept. The annotation forces () -> Void.
+        let deliver: () -> Void = { [weak self] in
+            guard let webView = self?.webView else { return }
+            webView.evaluateJavaScript(js, completionHandler: nil)
         }
-        if Thread.isMainThread { run() } else { DispatchQueue.main.async(execute: run) }
+        if Thread.isMainThread {
+            deliver()
+        } else {
+            DispatchQueue.main.async(execute: deliver)
+        }
     }
 }
 
@@ -120,8 +127,8 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if asking { return }
             asking = true
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                self?.sessionQueue.async {
-                    guard let self = self else { return }
+                guard let self = self else { return }
+                self.sessionQueue.async {
                     self.asking = false
                     guard self.desired else { return }
                     if granted {
@@ -156,7 +163,9 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
             session.addInput(input)
             let output = AVCaptureVideoDataOutput()
-            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)]
+            output.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA)
+            ]
             output.alwaysDiscardsLateVideoFrames = true
             output.setSampleBufferDelegate(self, queue: sessionQueue)
             guard session.canAddOutput(output) else {
@@ -210,12 +219,12 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let image = CIImage(cvPixelBuffer: buffer)
         let extent = image.extent
         guard extent.width > 1, extent.height > 1 else { return nil }
-        let scale = min(1, 320 / extent.width)
+        let scale = min(CGFloat(1), 320 / extent.width)
         let scaled = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
         let data = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        let props = [kCGImageDestinationLossyCompressionQuality: 0.55] as CFDictionary
+        guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        let props = [kCGImageDestinationLossyCompressionQuality: NSNumber(value: 0.55)] as CFDictionary
         CGImageDestinationAddImage(dest, cg, props)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return data as Data
