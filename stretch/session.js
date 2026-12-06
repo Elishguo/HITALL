@@ -47,6 +47,20 @@ const STRETCH_STRINGS = {
     stretchStart: 'Start',
     stretchLater: 'Later',
     stretchSeconds: '{n}s',
+    stretchFeedbackDiag: 'Ease your head down and across, hand on the back of your head',
+    stretchFeedbackBehindHead: 'Hands behind your head, elbows wide',
+    stretchFeedbackTriceps: 'Bend the arm behind your head and gently pull the elbow',
+    stretchFeedbackWide: 'Open both arms wide and slightly down',
+    stretchFeedbackSide: 'Reach overhead and bend a little more',
+    stretchFeedbackSwing: 'Let your arms swing loosely',
+    stretchFeedbackBreathe: 'Open your arms and breathe',
+    stretchFeedbackLegs: 'Step back so your hips and legs are in frame',
+    stretchFeedbackQuad: 'Bend that knee and bring the foot up toward your hip',
+    stretchFeedbackLunge: 'Step one foot back and soften the front knee',
+    stretchFeedbackHamstring: 'Hinge from the hips, front heel down and toe up',
+    stretchCredit: 'Inspired by common desk stretches.',
+    stretchRoutineDesk: 'Desk',
+    stretchRoutineStanding: 'Standing',
   },
   zh: {
     tooltipStretch: '工位拉伸',
@@ -90,6 +104,20 @@ const STRETCH_STRINGS = {
     stretchStart: '开始',
     stretchLater: '稍后',
     stretchSeconds: '{n} 秒',
+    stretchFeedbackDiag: '头再向前下方一带，一只手托住后脑',
+    stretchFeedbackBehindHead: '双手抱在脑后，手肘向外打开',
+    stretchFeedbackTriceps: '一只手臂弯到脑后，另一只手轻轻拉肘',
+    stretchFeedbackWide: '双臂向侧下方打开',
+    stretchFeedbackSide: '一只手举过头顶，再侧弯一点',
+    stretchFeedbackSwing: '让手臂轻松地甩一甩',
+    stretchFeedbackBreathe: '双臂打开，慢慢呼吸',
+    stretchFeedbackLegs: '退后一点，让髋部和腿进入画面',
+    stretchFeedbackQuad: '屈膝，把脚带向髋部',
+    stretchFeedbackLunge: '一只脚向后迈，前膝微屈',
+    stretchFeedbackHamstring: '从髋部向前折叠，前脚跟踩实、脚尖翘起',
+    stretchCredit: '灵感来自常见的工位拉伸。',
+    stretchRoutineDesk: '工位',
+    stretchRoutineStanding: '站立',
   },
   zh_TW: {
     tooltipStretch: '工位伸展',
@@ -133,6 +161,20 @@ const STRETCH_STRINGS = {
     stretchStart: '開始',
     stretchLater: '稍後',
     stretchSeconds: '{n} 秒',
+    stretchFeedbackDiag: '頭再向前下方一帶，一隻手托住後腦',
+    stretchFeedbackBehindHead: '雙手抱在腦後，手肘向外打開',
+    stretchFeedbackTriceps: '一隻手臂彎到腦後，另一隻手輕輕拉肘',
+    stretchFeedbackWide: '雙臂向側下方打開',
+    stretchFeedbackSide: '一隻手舉過頭頂，再側彎一點',
+    stretchFeedbackSwing: '讓手臂輕鬆地甩一甩',
+    stretchFeedbackBreathe: '雙臂打開，慢慢呼吸',
+    stretchFeedbackLegs: '退後一點，讓髖部和腿進入畫面',
+    stretchFeedbackQuad: '屈膝，把腳帶向髖部',
+    stretchFeedbackLunge: '一隻腳向後邁，前膝微屈',
+    stretchFeedbackHamstring: '從髖部向前折疊，前腳跟踩實、腳尖翹起',
+    stretchCredit: '靈感來自常見的工位伸展。',
+    stretchRoutineDesk: '工位',
+    stretchRoutineStanding: '站立',
   },
 };
 Object.keys(STRETCH_STRINGS).forEach(k => Object.assign(L10N[k], STRETCH_STRINGS[k]));
@@ -155,29 +197,76 @@ function coachPose(patch) {
 }
 const COACH = {
   rest: coachPose({}),
-  neckTiltL: coachPose({ head: [34, 38], neck: [44, 48] }),
-  neckTiltR: coachPose({ head: [66, 38], neck: [56, 48] }),
-  overheadReach: coachPose({
-    elL: [28, 30], wrL: [22, 10], elR: [72, 30], wrR: [78, 10], head: [50, 26],
+  neckTiltL: coachPose({ head: [32, 40], neck: [42, 48] }),
+  neckTiltR: coachPose({ head: [68, 40], neck: [58, 48] }),
+  neckDiagL: coachPose({ head: [36, 52], neck: [44, 50], elR: [58, 34], wrR: [40, 42], elL: [22, 84], wrL: [24, 108] }),
+  neckDiagR: coachPose({ head: [64, 52], neck: [56, 50], elL: [42, 34], wrL: [60, 42], elR: [78, 84], wrR: [76, 108] }),
+  handsBehindHead: coachPose({
+    head: [50, 30], elL: [14, 44], elR: [86, 44], wrL: [42, 34], wrR: [58, 34], shL: [32, 56], shR: [68, 56],
   }),
-  crossBody: coachPose({ elL: [52, 68], wrL: [70, 52], elR: [80, 86], wrR: [74, 108] }),
-  chestOpener: coachPose({
-    shL: [30, 56], shR: [70, 56], elL: [12, 62], elR: [88, 62], wrL: [44, 90], wrR: [56, 90],
+  tricepsL: coachPose({
+    head: [46, 30], elL: [36, 16], wrL: [54, 32], elR: [48, 26], wrR: [38, 18], shL: [36, 56], shR: [64, 52],
   }),
-  wristStretch: coachPose({ elL: [16, 66], wrL: [2, 60], elR: [24, 76], wrR: [8, 64] }),
-  seatedTwist: coachPose({
-    head: [64, 26], neck: [58, 44], shL: [40, 50], shR: [74, 62],
-    elL: [30, 76], wrL: [34, 100], elR: [84, 84], wrR: [78, 108],
+  tricepsR: coachPose({
+    head: [54, 30], elR: [64, 16], wrR: [46, 32], elL: [52, 26], wrL: [62, 18], shR: [64, 56], shL: [36, 52],
+  }),
+  armsWide: coachPose({
+    elL: [16, 72], wrL: [4, 92], elR: [84, 72], wrR: [96, 92], shL: [30, 56], shR: [70, 56],
+  }),
+  crossL: coachPose({ elL: [50, 66], wrL: [72, 52], elR: [78, 78], wrR: [70, 96] }),
+  crossR: coachPose({ elR: [50, 66], wrR: [28, 52], elL: [22, 78], wrL: [30, 96] }),
+  sideBendL: coachPose({
+    head: [34, 36], neck: [40, 48], shL: [26, 64], shR: [68, 46],
+    elR: [76, 24], wrR: [84, 8], elL: [24, 86], wrL: [28, 108],
+  }),
+  sideBendR: coachPose({
+    head: [66, 36], neck: [60, 48], shR: [74, 64], shL: [32, 46],
+    elL: [24, 24], wrL: [16, 8], elR: [76, 86], wrR: [72, 108],
+  }),
+  armSwing: coachPose({ elL: [22, 76], wrL: [18, 102], elR: [78, 76], wrR: [82, 102] }),
+  openBreath: coachPose({
+    elL: [12, 58], wrL: [2, 56], elR: [88, 58], wrR: [98, 56], shL: [32, 54], shR: [68, 54],
+  }),
+  quadL: coachPose({ knL: [40, 118], anL: [44, 102], wrL: [42, 108], elL: [36, 96] }),
+  quadR: coachPose({ knR: [60, 118], anR: [56, 102], wrR: [58, 108], elR: [64, 96] }),
+  lungeL: coachPose({
+    hipL: [40, 116], hipR: [62, 114], knL: [28, 132], anL: [22, 156],
+    knR: [82, 140], anR: [98, 156], wrL: [30, 122], elL: [34, 108],
+  }),
+  lungeR: coachPose({
+    hipR: [60, 116], hipL: [38, 114], knR: [72, 132], anR: [78, 156],
+    knL: [18, 140], anL: [2, 156], wrR: [70, 122], elR: [66, 108],
+  }),
+  hamstringL: coachPose({
+    head: [38, 78], neck: [42, 90], shL: [34, 98], shR: [58, 96],
+    wrL: [32, 124], elL: [34, 110], anL: [24, 156], knL: [30, 136],
+  }),
+  hamstringR: coachPose({
+    head: [62, 78], neck: [58, 90], shR: [66, 98], shL: [42, 96],
+    wrR: [68, 124], elR: [66, 110], anR: [76, 156], knR: [70, 136],
   }),
 };
 const COACH_FOCUS = {
   neckTiltL: { head: 1, neck: 1 },
   neckTiltR: { head: 1, neck: 1 },
-  overheadReach: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
-  crossBody: { elL: 1, wrL: 1 },
-  chestOpener: { elL: 1, elR: 1, wrL: 1, wrR: 1 },
-  wristStretch: { elL: 1, wrL: 1, wrR: 1 },
-  seatedTwist: { head: 1, shL: 1, shR: 1 },
+  neckDiagL: { head: 1, neck: 1, wrR: 1, elR: 1 },
+  neckDiagR: { head: 1, neck: 1, wrL: 1, elL: 1 },
+  handsBehindHead: { elL: 1, elR: 1, wrL: 1, wrR: 1 },
+  tricepsL: { elL: 1, wrL: 1, wrR: 1 },
+  tricepsR: { elR: 1, wrR: 1, wrL: 1 },
+  armsWide: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
+  crossL: { elL: 1, wrL: 1 },
+  crossR: { elR: 1, wrR: 1 },
+  sideBendL: { head: 1, wrR: 1, elR: 1 },
+  sideBendR: { head: 1, wrL: 1, elL: 1 },
+  armSwing: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
+  openBreath: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
+  quadL: { knL: 1, anL: 1, wrL: 1 },
+  quadR: { knR: 1, anR: 1, wrR: 1 },
+  lungeL: { knL: 1, anR: 1, hipL: 1 },
+  lungeR: { knR: 1, anL: 1, hipR: 1 },
+  hamstringL: { head: 1, wrL: 1, anL: 1 },
+  hamstringR: { head: 1, wrR: 1, anR: 1 },
 };
 
 const SKEL_BONES = [
@@ -198,11 +287,49 @@ function stretchText(obj) {
   const k = S.language === 'zh_Hant' ? 'zh_TW' : S.language === 'zh' ? 'zh' : 'en';
   return obj[k] || obj.en || '';
 }
+function routineIds() {
+  const key = (stretch && stretch.routine) || 'desk';
+  const set = window.HitallPose && HitallPose.STRETCH_ROUTINES[key];
+  return (set && set.moves) || (window.HitallPose ? HitallPose.STRETCH_ROUTINE : []);
+}
 function currentMove() {
   if (!stretch || !window.HitallPose) return null;
-  const id = HitallPose.STRETCH_ROUTINE[stretch.index];
+  const id = routineIds()[stretch.index];
   const move = id && HitallPose.STRETCH_MOVES[id];
-  return move ? { id: id, name: move.name, hint: move.hint, holdMs: move.holdMs } : null;
+  return move ? { id: id, name: move.name, hint: move.hint, holdMs: move.holdMs, timer: !!move.timer } : null;
+}
+function setStretchRoutine(id) {
+  if (!stretch || !HitallPose.STRETCH_ROUTINES[id] || stretch.routine === id) return;
+  stretch.routine = id;
+  stretch.index = 0;
+  stretch.phase = 'intro';
+  stretch.progress = 0;
+  stretch.skippedAny = false;
+  stretch.recorded = false;
+  stretch.paused = false;
+  stretch.introLeft = stretch.introMs;
+  stretch.matched = false;
+  stretch.seen = false;
+  stretch.drawn = null;
+}
+function seekStretch(moveId) {
+  if (!stretch || !moveId) return;
+  let ids = routineIds();
+  let i = ids.indexOf(moveId);
+  if (i < 0) {
+    const keys = Object.keys(HitallPose.STRETCH_ROUTINES);
+    for (let k = 0; k < keys.length; k++) {
+      const j = HitallPose.STRETCH_ROUTINES[keys[k]].moves.indexOf(moveId);
+      if (j >= 0) { stretch.routine = keys[k]; i = j; break; }
+    }
+  }
+  if (i < 0) return;
+  stretch.index = i;
+  stretch.phase = 'hold';
+  stretch.progress = 0.35;
+  stretch.introLeft = 0;
+  stretch.matched = false;
+  stretch.seen = false;
 }
 function stretchNudgeDue() {
   if (!S.configured || !(S.stretchReminder > 0)) return false;
@@ -246,6 +373,7 @@ function openStretch() {
     holdScale: 1,
     studioPreview: false,
     silent: false,
+    routine: 'desk',
     points: null,
     sawPose: false,
     cameraReady: false,
@@ -291,6 +419,7 @@ function mountStretch() {
   frame.innerHTML = lightsHtml(false) + `<div class="stretch-root" id="stretchRoot">
     <div class="stretch-top">
       <div class="stretch-kicker" id="stretchKicker"></div>
+      <div class="stretch-routines" id="stretchRoutines"></div>
       <div class="stretch-count" id="stretchCount"></div>
       <button type="button" class="stretch-back" id="stretchBack"></button>
     </div>
@@ -333,7 +462,7 @@ function mountStretch() {
           <button type="button" id="stretchDoneBack"></button>
         </div>
       </div>
-      <p class="stretch-disc"><span id="stretchDisc"></span> <span id="stretchPriv"></span></p>
+      <p class="stretch-disc"><span id="stretchDisc"></span> <span id="stretchPriv"></span> <span id="stretchCredit"></span></p>
     </div>
   </div>`;
   stretch.mounted = true;
@@ -345,6 +474,8 @@ function mountStretch() {
   $('stretchSkip').onclick = e => { e.stopPropagation(); skipStretchMove(); };
   $('stretchTimer').onclick = e => { e.stopPropagation(); enterCoachOnly('stretchCoachOnly'); };
   $('stretchAgain').onclick = e => { e.stopPropagation(); againStretch(); };
+  $('stretchRoutines').innerHTML = ['desk', 'standing'].map(id => `<button type="button" data-routine="${id}"></button>`).join('');
+  frame.querySelectorAll('[data-routine]').forEach(b => { b.onclick = e => { e.stopPropagation(); setStretchRoutine(b.dataset.routine); }; });
   $('stretchVideo').hidden = true;
   $('stretchImg').hidden = true;
   if (!NATIVE) {
@@ -394,7 +525,7 @@ function againStretch() {
 function advanceStretch(skipped) {
   if (!stretch) return;
   if (skipped) stretch.skippedAny = true;
-  const n = HitallPose.STRETCH_ROUTINE.length;
+  const n = routineIds().length;
   if (stretch.index + 1 >= n) {
     stretch.phase = 'done';
     stretch.progress = 1;
@@ -454,7 +585,8 @@ function stretchLoop(ts) {
   const dt = Math.min(80, Math.max(0, ts - stretch.lastTs));
   stretch.lastTs = ts;
   const move = currentMove();
-  if (move && stretch.mode === 'tracking' && stretch.points && stretch.phase !== 'done' && stretch.phase !== 'celebrate') {
+  const timerMove = !!(move && move.timer);
+  if (move && !timerMove && stretch.mode === 'tracking' && stretch.points && stretch.phase !== 'done' && stretch.phase !== 'celebrate') {
     const res = HitallPose.evaluatePose(stretch.points, move.id);
     stretch.matched = !!res.ok;
     stretch.seen = !!res.seen;
@@ -467,7 +599,7 @@ function stretchLoop(ts) {
       stretch.introLeft -= dt;
       if (stretch.introLeft <= 0) stretch.phase = 'hold';
     } else if (stretch.phase === 'hold') {
-      if (stretch.mode === 'coach' || stretch.matched) {
+      if (timerMove || stretch.mode === 'coach' || stretch.matched) {
         const hold = Math.max(40, move.holdMs * (stretch.holdScale || 1));
         stretch.progress = Math.min(1, stretch.progress + dt / hold);
         if (stretch.progress >= 1) finishStretchHold();
@@ -503,6 +635,7 @@ function feedbackKey() {
   if (stretch.phase === 'celebrate') return 'stretchNice';
   if (stretch.mode === 'coach') return stretch.coachReason === 'stretchCameraDenied' ? 'stretchCameraDenied' : 'stretchCoachOnly';
   if (!stretch.cameraReady && !stretch.sawPose) return 'stretchCameraWaiting';
+  if (stretch.phase === 'hold' && currentMove() && currentMove().timer && stretch.mode !== 'coach') return 'stretchFeedbackSwing';
   if (stretch.phase === 'hold') return stretch.feedback || 'stretchFeedbackFrame';
   return 'stretchGetReady';
 }
@@ -511,14 +644,19 @@ function paintStretch() {
   const $ = id => document.getElementById(id);
   const move = currentMove();
   const done = stretch.phase === 'done';
-  const total = HitallPose.STRETCH_ROUTINE.length;
+  const total = routineIds().length;
   $('stretchKicker').textContent = L('stretchKicker');
+  frame.querySelectorAll('[data-routine]').forEach(b => {
+    b.textContent = L(b.dataset.routine === 'standing' ? 'stretchRoutineStanding' : 'stretchRoutineDesk');
+    b.classList.toggle('on', b.dataset.routine === (stretch.routine || 'desk'));
+  });
   $('stretchCoachTag').textContent = L('stretchCoach');
   $('stretchYou').textContent = L('stretchYou');
   $('stretchBack').textContent = L('stretchBack');
   $('stretchCount').textContent = done ? L('stretchMoveOf', { n: total, total: total }) : L('stretchMoveOf', { n: stretch.index + 1, total: total });
   $('stretchDisc').textContent = L('stretchDisclaimer');
   $('stretchPriv').textContent = L('stretchPrivacy');
+  $('stretchCredit').textContent = L('stretchCredit');
   $('stretchMove').hidden = done;
   $('stretchDone').hidden = !done;
   const toast = $('stretchToast');
@@ -576,10 +714,17 @@ function drawCoach(canvas) {
   const bob = reduceMotion ? 0 : Math.sin(performance.now() / 760) * (stretch.phase === 'done' ? 0.6 : 1.4);
   const focus = COACH_FOCUS[(currentMove() || {}).id] || {};
   function pt(name, upper) {
-    const p = stretch.drawn[name];
+    let x = stretch.drawn[name][0], y = stretch.drawn[name][1];
+    if ((currentMove() || {}).id === 'armSwing' && !reduceMotion && stretch.phase !== 'done') {
+      const s = Math.sin(performance.now() / 280);
+      if (name === 'elL') { x += s * 16; y -= Math.abs(s) * 8; }
+      if (name === 'wrL') { x += s * 26; y -= Math.abs(s) * 14; }
+      if (name === 'elR') { x -= s * 16; y -= Math.abs(s) * 8; }
+      if (name === 'wrR') { x -= s * 26; y -= Math.abs(s) * 14; }
+    }
     return [
-      w * (0.14 + 0.72 * p[0] / 100),
-      h * (0.05 + 0.90 * p[1] / 160) + (upper ? bob : bob * 0.25),
+      w * (0.14 + 0.72 * x / 100),
+      h * (0.05 + 0.90 * y / 160) + (upper ? bob : bob * 0.25),
     ];
   }
   const feetL = pt('anL', false), feetR = pt('anR', false);
@@ -828,6 +973,8 @@ function stretchState() {
     seen: !!stretch.seen,
     skippedAny: !!stretch.skippedAny,
     paused: !!stretch.paused,
+    routine: stretch.routine || 'desk',
+    timer: !!(move && move.timer),
     name: move ? stretchText(move.name) : '',
   };
 }
@@ -871,5 +1018,7 @@ window.HitallStretchUI = {
   teardown: teardownStretch,
   tune: tuneStretch,
   state: stretchState,
+  setRoutine: setStretchRoutine,
+  seek: seekStretch,
   coachOnly: () => enterCoachOnly('stretchCameraDenied'),
 };

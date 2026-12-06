@@ -142,6 +142,17 @@ if (!/頸|臂|肩|胸|腕|轉/.test(twName)) fail('traditional title missing: ' 
 await page.screenshot({ path: join(outDir, 'stretch-zh-hant.png') });
 await page.evaluate(() => { S.language = 'en'; });
 
+for (const id of ['sideBendL', 'tricepsL', 'handsBehindHead', 'quadL']) {
+  await page.evaluate(moveId => HitallStretchUI.seek(moveId), id);
+  await page.waitForFunction(moveId => {
+    const s = HitallStretchUI.state();
+    return s && s.moveId === moveId && (s.matched || s.timer);
+  }, { timeout: 4000 }, id);
+  await new Promise(r => setTimeout(r, 120));
+  const file = id === 'sideBendL' ? 'stretch-sidebend.png' : id === 'tricepsL' ? 'stretch-triceps.png' : id === 'quadL' ? 'stretch-quad.png' : 'stretch-chest.png';
+  await page.screenshot({ path: join(outDir, file) });
+}
+
 await page.evaluate(() => { clearInterval(window.__stretchPump); HitallStretchUI.coachOnly(); });
 await new Promise(r => setTimeout(r, 80));
 const coach = await state();
