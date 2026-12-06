@@ -1,0 +1,142 @@
+/* Desk stretch session. Black stage, gold figure, small camera. */
+#win.stretching #glow, #win.stretching #spec, #win.stretching #rim, #win.stretching #vig { display: none; }
+
+.stretch-root {
+  position: absolute; inset: 0; z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(148px, 26%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  padding: 10px 16px 12px;
+  color: #F6E7C1;
+  font-family: var(--font);
+}
+.stretch-top {
+  grid-column: 1 / -1; grid-row: 1;
+  display: flex; align-items: center; gap: 10px;
+  min-height: 28px; padding-left: 68px;
+}
+.stretch-kicker {
+  font-size: 11px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase;
+  color: #E2B657;
+}
+:lang(zh) .stretch-kicker { letter-spacing: .12em; }
+.stretch-count {
+  margin-left: auto; font-size: 12px; font-weight: 560; color: rgba(246,231,193,.72);
+  font-variant-numeric: tabular-nums; letter-spacing: .04em;
+}
+.stretch-back, .stretch-actions button {
+  border: 0; background: rgba(226,182,87,.14); color: #F6E7C1;
+  font: 550 12px var(--font); border-radius: 8px; padding: 5px 10px; cursor: default;
+}
+.stretch-back:active, .stretch-actions button:active { transform: scale(.96); }
+.stretch-actions button.pri { background: #E2B657; color: #1A140C; font-weight: 650; }
+.stretch-actions button[hidden] { display: none; }
+
+.stretch-stage {
+  grid-column: 1; grid-row: 2; position: relative; min-height: 0;
+  border-radius: 18px; overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 48% at 50% 42%, rgba(226,182,87,.20), transparent 68%),
+    linear-gradient(180deg, #1C1610 0%, #0C0A08 100%);
+  box-shadow: inset 0 0 0 1px rgba(226,182,87,.28);
+}
+.stretch-stage canvas { width: 100%; height: 100%; display: block; }
+.stage-tag, .cam-tag {
+  position: absolute; top: 10px; left: 12px; z-index: 2; pointer-events: none;
+  font-size: 10px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase;
+  color: #F6E7C1; background: rgba(12,10,8,.45); border-radius: 999px; padding: 3px 8px;
+}
+.stretch-toast {
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  z-index: 3; pointer-events: none;
+  font-size: 42px; font-weight: 600; letter-spacing: -.03em; color: #F8F1DE;
+  text-shadow: 0 0 28px rgba(226,182,87,.85);
+  animation: stretchPop .45s cubic-bezier(.2,.9,.25,1.15) both;
+}
+@keyframes stretchPop { from { opacity: 0; transform: translate(-50%, -42%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+.cam-card { grid-column: 2; grid-row: 2; min-height: 0; display: flex; }
+.cam-frame {
+  position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden;
+  background: #0A0908; box-shadow: inset 0 0 0 1px rgba(226,182,87,.40);
+}
+.cam-mirror { position: absolute; inset: 0; transform: scaleX(-1); background: #0A0908; }
+.cam-mirror video, .cam-mirror img, .cam-mirror canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.cam-mirror canvas { pointer-events: none; }
+.cam-msg {
+  display: none; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 3;
+  text-align: center; font-size: 11.5px; line-height: 1.35; color: #F6E7C1;
+  background: rgba(12,10,8,.72); border-radius: 8px; padding: 7px 8px;
+}
+.cam-frame.show-msg .cam-msg { display: block; }
+.cam-frame.is-coach .cam-mirror { opacity: .18; }
+
+.stretch-info { grid-column: 1 / -1; grid-row: 3; min-width: 0; }
+.stretch-name, #stretchDoneTitle {
+  margin: 0; font-size: 22px; font-weight: 560; letter-spacing: -.02em; color: #F8F1DE;
+}
+.stretch-hint, #stretchDoneBody {
+  margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: rgba(246,231,193,.72);
+}
+.stretch-fb {
+  margin: 6px 0 0; min-height: 1.2em; font-size: 13.5px; font-weight: 640; color: #E2B657;
+}
+.stretch-bar {
+  margin-top: 8px; height: 8px; border-radius: 99px; overflow: hidden;
+  background: rgba(246,231,193,.12); box-shadow: inset 0 0 0 1px rgba(226,182,87,.18);
+}
+.stretch-bar i {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #8C6A32, #F6E7C1 55%, #E2B657);
+}
+.stretch-bar.hot i { box-shadow: 0 0 12px rgba(226,182,87,.75); }
+.stretch-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.stretch-time {
+  font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 560;
+  color: rgba(246,231,193,.7); min-width: 3.4em;
+}
+.stretch-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.stretch-disc {
+  margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: rgba(246,231,193,.42);
+}
+#stretchDone .stretch-actions { margin: 10px 0 0; justify-content: flex-start; }
+#stretchDone[hidden], #stretchMove[hidden], .stretch-toast[hidden] { display: none !important; }
+
+.stretch-root.stack { grid-template-columns: minmax(0, 1fr); }
+.stretch-root.stack .stretch-stage { grid-column: 1; }
+.stretch-root.stack .cam-card {
+  position: absolute; right: 14px; top: 50px; width: min(34vw, 188px); height: min(40vh, 230px); z-index: 5;
+}
+
+.nudge {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  z-index: 24; display: flex; align-items: center; gap: 8px;
+  max-width: calc(100% - 28px);
+  padding: 6px 6px 6px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card2) 94%, #E2B657 6%);
+  color: var(--fg);
+  box-shadow: 0 10px 28px rgba(0,0,0,.18), 0 0 0 .5px var(--hair);
+  font-size: 12.5px; font-weight: 550;
+}
+.nudge span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nudge button {
+  border: 0; border-radius: 999px; padding: 4px 10px; cursor: default;
+  font: 600 12px var(--font); background: var(--chip); color: var(--fg);
+}
+.nudge button.pri { background: #E2B657; color: #1A140C; }
+#tbStretch { position: relative; }
+#tbStretch.due { color: #C4922A; }
+#win:not(.light) #tbStretch.due { color: #E2B657; }
+#tbStretch.due::after {
+  content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%;
+  background: #E2B657; box-shadow: 0 0 0 1.5px rgba(20,16,12,.9);
+  animation: stretchDue 1.6s ease-in-out infinite;
+}
+@keyframes stretchDue { 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .stretch-toast { animation: none; }
+  #tbStretch.due::after { animation: none; }
+}

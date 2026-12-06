@@ -16,7 +16,10 @@ echo "==> Compiling main.swift for $ARCH"
 rm -rf build-tmp "$APP"
 mkdir -p build-tmp
 swiftc -O -swift-version 5 -target "${ARCH}-apple-macos13.0" main.swift \
-  -framework AppKit -framework WebKit -o build-tmp/HITALL
+  -framework AppKit -framework WebKit -framework AVFoundation -framework Vision \
+  -framework CoreImage -framework CoreMedia -framework CoreVideo -framework ImageIO \
+  -framework UniformTypeIdentifiers \
+  -o build-tmp/HITALL
 
 echo "==> Assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -24,6 +27,15 @@ cp build-tmp/HITALL "$APP/Contents/MacOS/HITALL"
 chmod +x "$APP/Contents/MacOS/HITALL"
 cp Info.plist "$APP/Contents/Info.plist"
 cp widget.html "$APP/Contents/Resources/widget.html"
+mkdir -p "$APP/Contents/Resources/stretch"
+cp stretch/pose.js stretch/session.js stretch/session.css "$APP/Contents/Resources/stretch/"
+# Camera prompt localisation. The app is not sandboxed, so the camera entitlement is not required.
+for loc in en zh-Hans zh-Hant; do
+  if [ -f "$loc.lproj/InfoPlist.strings" ]; then
+    mkdir -p "$APP/Contents/Resources/$loc.lproj"
+    cp "$loc.lproj/InfoPlist.strings" "$APP/Contents/Resources/$loc.lproj/"
+  fi
+done
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 if [ -d AppIcon.iconset ]; then

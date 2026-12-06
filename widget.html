@@ -29,7 +29,8 @@
   #frame { z-index:3; }
   #win.lit #glow, #win.lit #spec, #win.lit #rim, #win.lit #vig { opacity:1; }
   #win.lit .chrome > * { opacity:1; }
-  #win.settings #glow, #win.settings #spec, #win.settings #rim, #win.settings #vig { display:none; }
+  #win.settings #glow, #win.settings #spec, #win.settings #rim, #win.settings #vig,
+  #win.stretching #glow, #win.stretching #spec, #win.stretching #rim, #win.stretching #vig { display:none; }
   #hair { position:absolute; inset:0; border-radius:inherit; box-shadow: inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(255,255,255,.06); pointer-events:none; z-index:5; }
   #frame { position:absolute; inset:0; }
   #grip { position:absolute; right:3px; bottom:3px; width:16px; height:16px; cursor:nwse-resize; z-index:40; }
@@ -187,6 +188,7 @@
   }
   @keyframes fade { from { opacity:0; } to { opacity:1; } }
 </style>
+<link rel="stylesheet" href="stretch/session.css">
 </head>
 <body>
 <div id="win">
@@ -2066,7 +2068,8 @@ const BG_ORDER = Object.keys(BGS);
 function defaults() {
   return { version: 1, configured: false, region: 'gb-eng', monthlySalary: '0', startMinutes: 540, endMinutes: 1080, workDaysPerMonth: '21.75',
     opacity: 1, theme: 'simple', language: 'en', alwaysOnTop: false, earningsView: 'today', face: 'time', accent: 'classic',
-    gradientStart: 0xFFFFB25A, gradientEnd: 0xFFE23B2F, background: 'white', fortuneButton: true, lastFortune: null, windowWidth: null, windowHeight: null };
+    gradientStart: 0xFFFFB25A, gradientEnd: 0xFFE23B2F, background: 'white', fortuneButton: true, lastFortune: null,
+    stretchReminder: 0, stretchLastDone: null, stretchSnoozeUntil: null, windowWidth: null, windowHeight: null };
 }
 function fromJson(j) {
   const s = defaults();
@@ -2087,6 +2090,9 @@ function fromJson(j) {
   s.theme = 'simple'; // Passion/fire mode was replaced by the fortune draw; saved 'passion' migrates to simple
   s.fortuneButton = j.fortuneButton !== false;
   s.lastFortune = typeof j.lastFortune === 'string' && /^(neutral|good|bad|you):\d+$/.test(j.lastFortune) ? j.lastFortune : null;
+  s.stretchReminder = (j.stretchReminder === 60 || j.stretchReminder === 90) ? j.stretchReminder : 0;
+  s.stretchLastDone = typeof j.stretchLastDone === 'number' && j.stretchLastDone > 0 ? j.stretchLastDone : null;
+  s.stretchSnoozeUntil = typeof j.stretchSnoozeUntil === 'number' && j.stretchSnoozeUntil > 0 ? j.stretchSnoozeUntil : null;
   s.background = Object.prototype.hasOwnProperty.call(BGS, j.background) ? j.background : 'white';
   s.windowWidth = typeof j.windowWidth === 'number' ? j.windowWidth : null;
   s.windowHeight = typeof j.windowHeight === 'number' ? j.windowHeight : null;
@@ -2150,6 +2156,7 @@ const XSVG = '<svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#4d0000"
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const win = document.getElementById('win'), frame = document.getElementById('frame'), bg = document.getElementById('bg'), glowEl = document.getElementById('glow');
 let openMenu = null, lastMode = null, form = null, fortune = null;
+var stretch = null;
 
 /* ----- extra strings for the Mac build (all three languages) ----- */
 const XL = {
@@ -2211,6 +2218,20 @@ function applyPalette() {
   const settings = showingSettings || !S.configured;
   const [r, g, b] = rgbOf(P.bgHex);
   bg.style.backgroundColor = settings ? P.sbg : `rgba(${r},${g},${b},${S.opacity})`;
+  if (stretch) {
+    st.setProperty('--fg', '#F6E7C1');
+    st.setProperty('--muted', 'rgba(246,231,193,.72)');
+    st.setProperty('--faint', 'rgba(246,231,193,.42)');
+    st.setProperty('--accent', '#E2B657');
+    st.setProperty('--chip', 'rgba(226,182,87,.16)');
+    st.setProperty('--hair', 'rgba(226,182,87,.30)');
+    st.setProperty('--card2', '#1C1710');
+    st.setProperty('--track', 'rgba(246,231,193,.14)');
+    st.setProperty('--pop', 'rgba(28,23,16,.94)');
+    st.setProperty('--popfg', '#F6E7C1');
+    win.classList.remove('light');
+    bg.style.backgroundColor = '#100D0A';
+  }
   document.documentElement.lang = S.language === 'en' ? 'en' : 'zh';
   return P;
 }
@@ -2227,17 +2248,32 @@ function sizeVars() {
 
 /* ----- window mode ----- */
 function applyWindowMode() {
-  const mode = showingSettings || !S.configured ? 'settings' : fortune ? 'fortune' : 'widget';
+  const mode = showingSettings || !S.configured ? 'settings' : fortune ? 'fortune' : stretch ? 'stretch' : 'widget';
   if (mode === lastMode) return;
   lastMode = mode;
   win.classList.toggle('settings', mode === 'settings');
-  post({ type: 'resize', mode, w: mode === 'settings' ? 420 : mode === 'fortune' ? 340 : 0, h: mode === 'settings' ? 640 : mode === 'fortune' ? 300 : 0 });
+  win.classList.toggle('stretching', mode === 'stretch');
+  const w = mode === 'settings' ? 420 : mode === 'fortune' ? 340 : mode === 'stretch' ? 960 : 0;
+  const h = mode === 'settings' ? 640 : mode === 'fortune' ? 300 : mode === 'stretch' ? 600 : 0;
+  post({ type: 'resize', mode, w: w, h: h });
+}
+function leaveStretch() {
+  if (stretch && window.HitallStretchUI) window.HitallStretchUI.teardown();
+  stretch = null;
 }
 function render() {
   applyWindowMode();
   applyPalette();
   sizeVars();
-  if (showingSettings || !S.configured) { fortune = null; renderSettings(); } else if (fortune) renderFortune(); else renderWidget();
+  if (showingSettings || !S.configured) {
+    if (fortune) { clearFortuneTimers(); fortune = null; }
+    leaveStretch();
+    renderSettings();
+  } else if (fortune) {
+    leaveStretch();
+    renderFortune();
+  } else if (stretch && window.renderStretch) renderStretch();
+  else renderWidget();
 }
 
 /* ----- widget ----- */
@@ -2253,12 +2289,15 @@ function chromeHtml() {
       <div class="sec">${esc(L('accentRing'))}</div>
       <div class="gp">${PRESETS.map((p, i) => `<div data-preset="${i}" class="${p[0] === S.gradientStart && p[1] === S.gradientEnd ? 'on' : ''}" style="background:${linear(p[0], p[1])}"></div>`).join('')}</div>
     </div>`;
+  const stretchDue = window.stretchNudgeDue && window.stretchNudgeDue();
+  const stretchIcon = '<svg class="fi" viewBox="0 0 24 24"><circle cx="12" cy="4.2" r="1.6"/><path d="M12 6.4v5.6M12 8.2 7.8 11.6M12 7.6l4.6-3.2M9.2 20.2 12 12.2l2.8 8"/></svg>';
   return `${lightsHtml(false)}
     <div class="chrome">
       <button class="ib" id="tbFace" title="${esc(showingTime ? L('tooltipShowMoney') : L('tooltipShowTime'))}">${ico(showingTime ? ICON.money : ICON.clock)}</button>
       <button class="ib ${openMenu === 'lang' ? 'open' : ''}" id="tbLang" title="${esc(L('tooltipLanguage'))}">${langLabel}</button>
       <button class="ib ${openMenu === 'col' ? 'open' : ''}" id="tbCol" title="${esc(L('tooltipColor'))}"><span class="dot" style="background:conic-gradient(from 210deg, ${hex(S.gradientStart)}, ${hex(S.gradientEnd)}, ${bgHex} 70%, ${hex(S.gradientStart)})"></span></button>
       ${S.fortuneButton ? `<button class="ib" id="tbFortune" title="${esc(L('tooltipFortune'))}">${FORTUNE_ICON}</button>` : ''}
+      <button class="ib${stretchDue ? ' due' : ''}" id="tbStretch" title="${esc(L('tooltipStretch'))}">${stretchIcon}</button>
       <button class="ib ${S.alwaysOnTop ? 'pinned' : ''}" id="tbPin" title="${esc(S.alwaysOnTop ? L('tooltipUnpin') : L('tooltipPin'))}">${ico(ICON.pin)}</button>
       <button class="ib" id="tbSettings" title="${esc(L('tooltipSettings'))}">${ico(ICON.gear)}</button>
     </div>${pop}`;
@@ -2279,7 +2318,9 @@ function renderWidget() {
            <div class="scope" id="mScope"><span data-view="today" class="${S.earningsView === 'today' ? 'on' : ''}">${esc(L('viewToday'))}</span><span data-view="month" class="${S.earningsView === 'month' ? 'on' : ''}">${esc(L('viewMonth'))}</span></div>
          </div>
        </div>`;
-  frame.innerHTML = face + chromeHtml();
+  const nudgeDue = window.stretchNudgeDue && window.stretchNudgeDue() && !win.classList.contains('tiny');
+  const nudge = nudgeDue ? `<div class="nudge" id="stretchNudge"><span>${esc(L('stretchNudge'))}</span><button type="button" class="pri" id="nudgeGo">${esc(L('stretchStart'))}</button><button type="button" id="nudgeLater">${esc(L('stretchLater'))}</button></div>` : '';
+  frame.innerHTML = face + nudge + chromeHtml();
   const $ = id => document.getElementById(id);
   $('tbFace').onclick = () => update({ face: time ? 'money' : 'time' });
   $('tbLang').onclick = e => { e.stopPropagation(); openMenu = openMenu === 'lang' ? null : 'lang'; render(); };
@@ -2314,7 +2355,7 @@ function ringSvg(size, v, stroke) {
     <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>${arc}</svg>`;
 }
 function tickWidget() {
-  if (showingSettings || !S.configured || fortune) return;
+  if (showingSettings || !S.configured || fortune || stretch) return;
   const t = now(); const cal = LIB[S.region];
   const { w, h, compact, tiny } = sizeVars();
   const k = Math.min(w / 480, h / 280);
@@ -2411,6 +2452,7 @@ function renderSettings() {
     <div class="card">
       <div class="row"><span class="lbl">${esc(L('language'))}</span>${seg('l', S.language, [['en', 'English'], ['zh', '简体'], ['zh_Hant', '繁體']])}</div>
       <div class="row"><span class="lbl">${esc(L('fortuneSetting'))}</span>${seg('fb', S.fortuneButton ? 'on' : 'off', [['on', L('show')], ['off', L('hide')]])}</div>
+      <div class="row"><span class="lbl">${esc(L('stretchReminder'))}</span>${seg('sr', String(S.stretchReminder), [['0', L('stretchReminderOff')], ['60', L('stretchReminder60')], ['90', L('stretchReminder90')]])}</div>
       <div class="row col"><span class="lbl">${esc(L('background'))}</span>
         <div class="swrow">${BG_ORDER.map(k => `<div class="swatch ${S.background === k ? 'on' : ''}" data-bg="${k}" title="${esc(BGS[k].name)}" style="background:${BGS[k].hex}"></div>`).join('')}</div></div>
       <div class="row col"><span class="lbl">${esc(L('accentRing'))}</span>
@@ -2422,6 +2464,7 @@ function renderSettings() {
         <div class="swrow">${SWATCHES.map(c => `<div class="swatch ${c === S.gradientEnd ? 'on' : ''}" data-to="${c}" style="background:${hex(c)};width:18px;height:18px"></div>`).join('')}</div></div>
       <div class="row col"><span class="lbl">${esc(L('opacity'))} <span class="val" id="sOpVal">${Math.round(S.opacity * 100)}%</span></span><input type="range" id="sOpacity" min="0.4" max="1" step="0.01" value="${S.opacity}"></div>
     </div>
+    <div class="note">${esc(L('stretchReminderNote'))}</div>
     <button class="save" id="sSave">${esc(L('save'))}</button>
     <div class="foot">${esc(L('closeHint'))}</div>
   </div>`;
@@ -2430,6 +2473,13 @@ function renderSettings() {
   if ($('sBack')) $('sBack').onclick = () => { if (!S.configured) return; showingSettings = false; form = null; render(); };
   frame.querySelectorAll('[data-l]').forEach(b => b.onclick = () => update({ language: b.dataset.l }));
   frame.querySelectorAll('[data-fb]').forEach(b => b.onclick = () => update({ fortuneButton: b.dataset.fb === 'on' }));
+  frame.querySelectorAll('[data-sr]').forEach(b => b.onclick = () => {
+    const v = +b.dataset.sr;
+    const patch = { stretchReminder: v === 60 || v === 90 ? v : 0 };
+    if (patch.stretchReminder > 0 && !(S.stretchLastDone > 0)) patch.stretchLastDone = Date.now();
+    if (!patch.stretchReminder) patch.stretchSnoozeUntil = null;
+    update(patch);
+  });
   frame.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => update({ background: b.dataset.bg }));
   frame.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.p]; update({ gradientStart: p[0], gradientEnd: p[1] }); });
   frame.querySelectorAll('[data-from]').forEach(b => b.onclick = () => update({ gradientStart: +b.dataset.from }));
@@ -2465,10 +2515,10 @@ document.addEventListener('click', () => { if (openMenu) { openMenu = null; rend
 document.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   if (e.target.closest('#grip')) { e.preventDefault(); post({ type: 'resizeStart' }); return; }
-  if (e.target.closest('button,input,select,textarea,a,label,.pop,.scope,.segc,.swrow,.swatch,.card,.save,.lead,.note,.tubewrap,.fres,.ftiny')) return;
+  if (e.target.closest('button,input,select,textarea,a,label,.pop,.scope,.segc,.swrow,.swatch,.card,.save,.lead,.note,.tubewrap,.fres,.ftiny,.nudge,.cam-card,.stretch-info,.stretch-top')) return;
   post({ type: 'dragStart' });
 }, true);
-new ResizeObserver(() => { if (showingSettings || !S.configured) sizeVars(); else if (fortune) layoutFortune(); else tickWidget(); }).observe(win);
+new ResizeObserver(() => { if (showingSettings || !S.configured) sizeVars(); else if (fortune) layoutFortune(); else if (stretch && window.layoutStretch) window.layoutStretch(); else tickWidget(); }).observe(win);
 </script>
 <script>
 "use strict";
@@ -2667,12 +2717,14 @@ document.documentElement.addEventListener('mouseleave', () => { if (!GLOW.native
 new ResizeObserver(() => { if (GLOW.inside) glowSize(); }).observe(win);
 function loop() {}
 </script>
+<script src="stretch/pose.js"></script>
+<script src="stretch/session.js"></script>
 <script>
 "use strict";
 render();
 post({ type: 'pin', value: !!S.alwaysOnTop });
 let lastSec = -1;
-setInterval(() => { const s = Math.floor(Date.now() / 1000); if (s !== lastSec) { lastSec = s; tickWidget(); } }, 100);
+setInterval(() => { const s = Math.floor(Date.now() / 1000); if (s !== lastSec) { lastSec = s; tickWidget(); if (window.hitallMaybeNudge) window.hitallMaybeNudge(); } }, 100);
 </script>
 </body>
 </html>
