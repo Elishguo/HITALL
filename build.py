@@ -1,4 +1,8 @@
-import json, re
+import json, os, re, sys
+# widget.html in this repo is the Mac widget (fortune draw, desk stretch, traffic lights).
+# This script overwrites it from src/part*.html and expects a Flutter tree that is not here.
+if os.environ.get('HITALL_REGENERATE_WIDGET') != '1':
+    sys.exit('Refusing to overwrite widget.html. It is maintained directly. Set HITALL_REGENERATE_WIDGET=1 to regenerate it from src/.')
 src = 'src/'
 hol = open('/workspace/hitall-src/assets/holidays/holidays.json').read().replace('</', '<\\/')
 l10n = {}

@@ -28,5 +28,7 @@
 	<string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>HITALL</string>
+	<key>NSCameraUsageDescription</key>
+	<string>HITALL uses the camera on this Mac to estimate your pose during a desk stretch. Video stays on this device and is never recorded or uploaded.</string>
 </dict>
 </plist>

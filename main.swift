@@ -1,6 +1,13 @@
 // HITALL — single-file AppKit wrapper around widget.html.
 // Build: see build.sh (swiftc -swift-version 5 ... -framework AppKit -framework WebKit)
 import AppKit
+import AVFoundation
+import CoreImage
+import CoreMedia
+import CoreVideo
+import ImageIO
+import UniformTypeIdentifiers
+import Vision
 import WebKit
 
 private let kSettingsKey = "hitall.settings.json"
@@ -47,8 +54,185 @@ final class PointerTrackingView: NSView {
     override func mouseExited(with event: NSEvent) { onLeave?(); super.mouseExited(with: event) }
 }
 
+/// Forwards pose JSON into the page. WebKit calls stay on the main queue.
+final class PoseJSSink: NSObject {
+    weak var webView: WKWebView?
+    func send(_ json: String) {
+        let js = "window.__hitallPoseFrame&&window.__hitallPoseFrame(" + json + ")"
+        // Optional chaining on a Void method types the closure as () -> Void?, which
+        // DispatchQueue.async will not accept. The annotation forces () -> Void.
+        let deliver: () -> Void = { [weak self] in
+            guard let webView = self?.webView else { return }
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+        if Thread.isMainThread {
+            deliver()
+        } else {
+            DispatchQueue.main.async(execute: deliver)
+        }
+    }
+}
+
+/// Camera + Vision body pose for desk stretch. Frames stay in this process.
+final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    private let sink: PoseJSSink
+    private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "hitall.pose.session")
+    private let context = CIContext()
+    private var desired = false
+    private var asking = false
+    private var configured = false
+    private var lastProcess = CFAbsoluteTime(0)
+    private let joints: [(VNHumanBodyPoseObservation.JointName, String)] = [
+        (.nose, "nose"),
+        (.leftEye, "leftEye"), (.rightEye, "rightEye"),
+        (.leftEar, "leftEar"), (.rightEar, "rightEar"),
+        (.neck, "neck"),
+        (.leftShoulder, "leftShoulder"), (.rightShoulder, "rightShoulder"),
+        (.leftElbow, "leftElbow"), (.rightElbow, "rightElbow"),
+        (.leftWrist, "leftWrist"), (.rightWrist, "rightWrist"),
+        (.leftHip, "leftHip"), (.rightHip, "rightHip"),
+        (.root, "root"),
+        (.leftKnee, "leftKnee"), (.rightKnee, "rightKnee"),
+        (.leftAnkle, "leftAnkle"), (.rightAnkle, "rightAnkle"),
+    ]
+
+    init(sink: PoseJSSink) {
+        self.sink = sink
+        super.init()
+    }
+
+    func start() {
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.desired = true
+            self.kick()
+        }
+    }
+
+    func stop() {
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.desired = false
+            if self.session.isRunning { self.session.stopRunning() }
+        }
+    }
+
+    private func kick() {
+        guard desired else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            openSession()
+        case .notDetermined:
+            if asking { return }
+            asking = true
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                guard let self = self else { return }
+                self.sessionQueue.async {
+                    self.asking = false
+                    guard self.desired else { return }
+                    if granted {
+                        self.openSession()
+                    } else {
+                        self.desired = false
+                        self.sink.send("{\"denied\":true}")
+                    }
+                }
+            }
+        default:
+            desired = false
+            sink.send("{\"denied\":true}")
+        }
+    }
+
+    private func openSession() {
+        guard desired else { return }
+        if session.isRunning { return }
+        session.beginConfiguration()
+        if session.canSetSessionPreset(.medium) { session.sessionPreset = .medium }
+        if !configured {
+            let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
+                ?? AVCaptureDevice.default(for: .video)
+            guard let camera = camera,
+                  let input = try? AVCaptureDeviceInput(device: camera),
+                  session.canAddInput(input) else {
+                session.commitConfiguration()
+                desired = false
+                sink.send("{\"denied\":true}")
+                return
+            }
+            session.addInput(input)
+            let output = AVCaptureVideoDataOutput()
+            output.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA)
+            ]
+            output.alwaysDiscardsLateVideoFrames = true
+            output.setSampleBufferDelegate(self, queue: sessionQueue)
+            guard session.canAddOutput(output) else {
+                session.removeInput(input)
+                session.commitConfiguration()
+                desired = false
+                sink.send("{\"denied\":true}")
+                return
+            }
+            session.addOutput(output)
+            configured = true
+        }
+        session.commitConfiguration()
+        guard desired else { return }
+        session.startRunning()
+        sink.send("{\"ready\":true}")
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard desired, session.isRunning else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        if now - lastProcess < 0.11 { return }
+        lastProcess = now
+        autoreleasepool {
+            guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            let request = VNDetectHumanBodyPoseRequest()
+            let handler = VNImageRequestHandler(cvPixelBuffer: buffer, orientation: .up, options: [:])
+            try? handler.perform([request])
+            var points: [String: [String: Double]] = [:]
+            if let observation = request.results?.first {
+                for pair in self.joints {
+                    guard let point = try? observation.recognizedPoint(pair.0), point.confidence > 0.05 else { continue }
+                    points[pair.1] = [
+                        "x": Double(point.location.x),
+                        "y": Double(point.location.y),
+                        "c": Double(point.confidence),
+                    ]
+                }
+            }
+            var payload: [String: Any] = ["points": points]
+            if let jpeg = self.jpegData(from: buffer) {
+                payload["image"] = "data:image/jpeg;base64," + jpeg.base64EncodedString()
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: payload),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            self.sink.send(json)
+        }
+    }
+
+    private func jpegData(from buffer: CVPixelBuffer) -> Data? {
+        let image = CIImage(cvPixelBuffer: buffer)
+        let extent = image.extent
+        guard extent.width > 1, extent.height > 1 else { return nil }
+        let scale = min(CGFloat(1), 320 / extent.width)
+        let scaled = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        let props = [kCGImageDestinationLossyCompressionQuality: NSNumber(value: 0.55)] as CFDictionary
+        CGImageDestinationAddImage(dest, cg, props)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+}
+
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate, NSWindowDelegate {
     var window: WidgetWindow!
     var webView: WidgetWebView!
     private var dragMonitor: Any?
@@ -57,6 +241,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var zoomRestoreFrame: NSRect?
     private var pendingPointer: CGPoint?
     private var pointerScheduled = false
+    private let poseSink = PoseJSSink()
+    private var poseCamera: PoseCamera?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
@@ -89,11 +275,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                               forMainFrameOnly: true))
         let config = WKWebViewConfiguration()
         config.userContentController = controller
+        // Coach clips are muted files inside the bundle. An empty set lets
+        // WKWebView autoplay them; a missing clip falls back to the still.
+        config.mediaTypesRequiringUserActionForPlayback = []
 
         webView = WidgetWebView(frame: NSRect(origin: .zero, size: window.frame.size), configuration: config)
         webView.autoresizingMask = [.width, .height]
         webView.setValue(false, forKey: "drawsBackground")
+        webView.uiDelegate = self
         if #available(macOS 13.3, *) { webView.isInspectable = true }
+        poseSink.webView = webView
+        poseCamera = PoseCamera(sink: poseSink)
 
         let container = PointerTrackingView(frame: NSRect(origin: .zero, size: window.frame.size))
         container.onPointer = { [weak self] x, y in self?.sendPointer(x: x, y: y) }
@@ -195,7 +387,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             startTracking(resize: true)
         case "resize":
             let m = (body["mode"] as? String) ?? "widget"
-            setMode(m == "settings" ? .settings : m == "fortune" ? .fortune : .widget)
+            switch m {
+            case "settings": setMode(.settings)
+            case "fortune": setMode(.fortune)
+            case "stretch": setMode(.stretch)
+            default: setMode(.widget)
+            }
         case "close":
             NSApp.terminate(nil) // the ✕ button quits, same as ⌘Q
         case "minimize":
@@ -204,17 +401,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             toggleZoom()
         case "opacity":
             break // the page paints opacity itself
+        case "poseStart":
+            poseCamera?.start()
+        case "poseStop":
+            poseCamera?.stop()
         default:
             break
         }
+    }
+
+    /// The stretch page uses Vision, not getUserMedia. If the web view still asks
+    /// for a camera, allow it so the system prompt can appear. Never grant the mic.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(type == .camera ? .grant : .deny)
     }
 
     private func applyPin(_ pinned: Bool) {
         window.level = pinned ? .floating : .normal
     }
 
-    /// Settings needs a taller window, and the fortune draw a roomier one; the widget frame is restored afterwards.
-    private enum Mode { case widget, settings, fortune }
+    /// Settings, fortune, and desk stretch use a temporary size; the widget frame is restored afterwards.
+    private enum Mode { case widget, settings, fortune, stretch }
+    private let stretchMinSize = NSSize(width: 520, height: 380)
     private var mode: Mode = .widget
 
     private func setMode(_ next: Mode) {
@@ -229,6 +437,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             window.minSize = widgetMinSize
             // only grow when the widget is smaller than a comfortable size for the tube animation
             grow(to: NSSize(width: 340, height: 300), onlyBelow: NSSize(width: 300, height: 220))
+        case .stretch:
+            window.minSize = stretchMinSize
+            grow(to: NSSize(width: 960, height: 600), onlyBelow: nil)
         case .widget:
             window.minSize = widgetMinSize
             if let saved = widgetFrame {
@@ -258,8 +469,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     /// Never autosave the temporary settings/fortune size: put the widget frame back before quitting.
+    func windowWillClose(_ notification: Notification) { poseCamera?.stop() }
+
     func applicationWillTerminate(_ notification: Notification) {
-        // never keep the zoomed / settings / fortune size as the saved widget size
+        poseCamera?.stop()
+        // never keep the zoomed / settings / fortune / stretch size as the saved widget size
         if mode != .widget, let saved = widgetFrame { window.setFrame(saved, display: false, animate: false) }
         if let restore = zoomRestoreFrame { window.setFrame(restore, display: false, animate: false) }
         window.saveFrame(usingName: kAutosaveName)
