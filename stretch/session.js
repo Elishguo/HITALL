@@ -328,8 +328,14 @@ function teardownStretch() {
   if (stretch.audio) { try { stretch.audio.close(); } catch (e) {} stretch.audio = null; }
   const img = document.getElementById('stretchImg');
   if (img) img.removeAttribute('src');
-  const clip = document.getElementById('coachClip');
-  if (clip) { clip.pause(); clip.removeAttribute('src'); clip.classList.remove('on'); }
+  ['coachIdle', 'coachMove'].forEach(id => {
+    const clip = document.getElementById(id);
+    if (!clip) return;
+    clip.pause();
+    clip.removeAttribute('src');
+    clip.classList.remove('on');
+    clip.classList.remove('hold');
+  });
 }
 function stopStretchStream() {
   if (!stretch || !stretch.stream) return;
@@ -351,7 +357,8 @@ function mountStretch() {
     <div class="stretch-stage" id="stretchStage">
       <img class="coach-photo show" id="coachNeutral" alt="">
       <img class="coach-photo" id="coachPose" alt="">
-      <video class="coach-clip" id="coachClip" muted loop playsinline></video>
+      <video class="coach-clip" id="coachIdle" muted playsinline preload="auto"></video>
+      <video class="coach-clip" id="coachMove" muted playsinline preload="auto"></video>
       <div class="stage-tag" id="stretchCoachTag"></div>
       <div class="bingo" id="stretchBingo" hidden>
         <div class="bingo-burst"></div>
@@ -501,6 +508,8 @@ function advanceStretch(skipped) {
   stretch.phase = 'intro';
   stretch.introLeft = stretch.introMs;
   stretch.poseClock = 0;
+  stretch.holdFrame = false;
+  stretch.swingFor = -1;
   stretch.matched = false;
   stretch.seen = false;
 }
@@ -559,7 +568,9 @@ function stretchLoop(ts) {
   if (!stretch.paused && move) {
     if (stretch.phase === 'intro') {
       stretch.introLeft -= dt;
-      if (stretch.introLeft <= 0) stretch.phase = 'hold';
+      if (stretch.introLeft <= 0) beginStretchDemo(move);
+    } else if (stretch.phase === 'demo') {
+      tickStretchDemo(move, dt);
     } else if (stretch.phase === 'hold') {
       if (timerMove || stretch.mode === 'coach' || stretch.matched) {
         const hold = Math.max(40, move.holdMs * (stretch.holdScale || 1));
@@ -575,6 +586,38 @@ function stretchLoop(ts) {
   paintStretch();
   stretch.raf = requestAnimationFrame(stretchLoop);
 }
+function beginStretchDemo(move) {
+  const url = window.HitallPose && HitallPose.coachClipUrl ? HitallPose.coachClipUrl(move.id) : '';
+  const canDemo = stretch.clips !== false && !reduceMotion && !move.timer && url && !stretch.videoMiss[url];
+  if (!canDemo) {
+    stretch.phase = 'hold';
+    stretch.holdFrame = false;
+    return;
+  }
+  stretch.playId = (stretch.playId || 0) + 1;
+  stretch.holdFrame = false;
+  stretch.phase = 'demo';
+  const poseAt = (HitallPose.coachPoseTime(move.id) || 2.5) * 1000;
+  stretch.demoLeft = poseAt + 900;
+}
+function tickStretchDemo(move, dt) {
+  const el = document.getElementById('coachMove');
+  const url = HitallPose.coachClipUrl(move.id);
+  const target = HitallPose.coachPoseTime(move.id) || 2.5;
+  const live = !!(el && el.dataset.url === url && !stretch.videoMiss[url] && el.readyState >= 2);
+  const atPose = live && el.currentTime >= target - 0.05 && el.currentTime <= target + 0.35;
+  if (atPose) {
+    el.pause();
+    stretch.holdFrame = true;
+    stretch.phase = 'hold';
+    return;
+  }
+  stretch.demoLeft -= dt;
+  if (stretch.videoMiss[url] || stretch.demoLeft <= 0) {
+    stretch.holdFrame = false;
+    stretch.phase = 'hold';
+  }
+}
 function introPoseMix(ms) {
   const fadeIn = 1200, hold = 700, fadeOut = 480, loop = fadeIn + hold + fadeOut;
   const t = ((ms % loop) + loop) % loop;
@@ -584,8 +627,10 @@ function introPoseMix(ms) {
   return 1 - ease((t - fadeIn - hold) / fadeOut);
 }
 function preloadClip(moveId) {
-  if (!stretch || stretch.clips === false || !window.HitallPose || !HitallPose.coachClipUrl) return;
-  const url = HitallPose.coachClipUrl(moveId);
+  if (!stretch || stretch.clips === false || reduceMotion || !window.HitallPose) return;
+  const url = moveId === 'neutral'
+    ? (HitallPose.coachNeutralClip && HitallPose.coachNeutralClip())
+    : (HitallPose.coachClipUrl && HitallPose.coachClipUrl(moveId));
   if (!url || stretch.videoMiss[url] || stretch.preloads[url]) return;
   const v = document.createElement('video');
   v.muted = true;
@@ -595,67 +640,137 @@ function preloadClip(moveId) {
   v.src = url;
   stretch.preloads[url] = v;
 }
+function hideCoachClip(el) {
+  if (!el) return;
+  el.classList.remove('on');
+  el.classList.remove('hold');
+  if (!el.paused) el.pause();
+}
+function bindCoachClip(el, url) {
+  if (!el || !url || stretch.videoMiss[url]) return '';
+  if (el.dataset.url === url) return 'same';
+  el.dataset.url = url;
+  el.dataset.token = '';
+  el.muted = true;
+  el.defaultMuted = true;
+  el.playsInline = true;
+  el.preload = 'auto';
+  el.onerror = () => {
+    if (!stretch) return;
+    stretch.videoMiss[url] = true;
+    el.classList.remove('on');
+    el.dataset.url = '';
+    el.dataset.token = '';
+  };
+  el.src = url;
+  return 'new';
+}
+function parkIdle(url) {
+  const el = document.getElementById('coachIdle');
+  hideCoachClip(document.getElementById('coachMove'));
+  if (!bindCoachClip(el, url)) return false;
+  el.loop = true;
+  el.classList.remove('mirror');
+  el.classList.remove('hold');
+  if (stretch.paused) { if (!el.paused) el.pause(); }
+  else if (el.paused) {
+    const play = el.play();
+    if (play && play.catch) play.catch(() => {});
+  }
+  el.classList.add('on');
+  return true;
+}
+function parkMove(url, opts) {
+  const el = document.getElementById('coachMove');
+  hideCoachClip(document.getElementById('coachIdle'));
+  const bound = bindCoachClip(el, url);
+  if (!bound) return false;
+  const token = opts.mode + '|' + url + '|' + (stretch.playId || 0);
+  if (el.dataset.token !== token) {
+    el.dataset.token = token;
+    el.loop = !!opts.loop;
+    const kick = () => {
+      if (!stretch || el.dataset.token !== token || el.dataset.url !== url) return;
+      if (opts.mode === 'demo') {
+        try { el.currentTime = 0; } catch (e) {}
+      }
+      if (opts.play && !stretch.paused) {
+        const play = el.play();
+        if (play && play.catch) play.catch(() => {});
+      }
+    };
+    if (bound === 'same' && el.readyState >= 2) kick();
+    else el.onloadeddata = kick;
+  }
+  el.loop = !!opts.loop;
+  el.classList.toggle('mirror', !!opts.mirror);
+  el.classList.toggle('hold', !!opts.breathe && !reduceMotion);
+  if (stretch.paused || opts.pause) {
+    if (!el.paused) el.pause();
+  } else if (opts.play && el.paused) {
+    const play = el.play();
+    if (play && play.catch) play.catch(() => {});
+  }
+  el.classList.add('on');
+  return true;
+}
 function showCoachPhoto() {
   if (!stretch || !window.HitallPose) return;
   const photos = HitallPose.COACH_PHOTOS || {};
   const mirrorMap = HitallPose.COACH_PHOTO_MIRROR || {};
   const neutral = document.getElementById('coachNeutral');
   const pose = document.getElementById('coachPose');
-  const clip = document.getElementById('coachClip');
   if (!neutral || !pose) return;
   if (neutral.getAttribute('src') !== photos.neutral) neutral.src = photos.neutral || '';
   const move = currentMove();
   const moveId = move ? move.id : '';
-  if (moveId && moveId !== stretch.preloadFor) {
-    stretch.preloadFor = moveId;
-    const ids = routineIds();
-    const next = ids[stretch.index + 1];
+  if (stretch.preloadFor !== stretch.index + ':' + (stretch.routine || 'desk')) {
+    stretch.preloadFor = stretch.index + ':' + (stretch.routine || 'desk');
+    preloadClip('neutral');
+    if (moveId) preloadClip(moveId);
+    const next = routineIds()[stretch.index + 1];
     if (next) preloadClip(next);
-    preloadClip(moveId);
   }
   const still = (moveId && photos[moveId]) || photos.neutral;
   const mirror = !!(moveId && mirrorMap[moveId]);
-  const wantClip = stretch.phase !== 'done' && moveId && stretch.clips !== false && HitallPose.coachClipUrl && !stretch.videoMiss[HitallPose.coachClipUrl(moveId)];
-  let clipOn = false;
-  if (wantClip && clip) {
-    const url = HitallPose.coachClipUrl(moveId);
-    if (clip.dataset.url !== url) {
-      clip.dataset.url = url;
-      clip.onerror = () => {
-        if (!stretch) return;
-        stretch.videoMiss[url] = true;
-        clip.classList.remove('on');
-        clip.dataset.url = '';
-      };
-      clip.src = url;
-      const play = clip.play();
-      if (play && play.catch) play.catch(() => {});
-    }
-    clip.classList.toggle('mirror', mirror);
-    if (clip.dataset.url === url && !stretch.videoMiss[url]) {
-      clip.classList.add('on');
-      clipOn = true;
-    }
-  } else if (clip) {
-    clip.classList.remove('on');
+  const swing = !!(move && move.timer);
+  const clipsOn = stretch.clips !== false && !reduceMotion;
+  const moveUrl = moveId && HitallPose.coachClipUrl ? HitallPose.coachClipUrl(moveId) : '';
+  const idleUrl = HitallPose.coachNeutralClip ? HitallPose.coachNeutralClip() : 'stretch/coach/video/00-neutral.mp4';
+  if (swing && stretch.swingFor !== stretch.index) {
+    stretch.swingFor = stretch.index;
+    stretch.playId = (stretch.playId || 0) + 1;
+  }
+  let videoOn = false;
+  if (clipsOn && stretch.phase === 'done' && !stretch.videoMiss[idleUrl]) {
+    videoOn = parkIdle(idleUrl);
+  } else if (clipsOn && swing && moveUrl && !stretch.videoMiss[moveUrl]) {
+    videoOn = parkMove(moveUrl, { mode: 'swing', loop: true, play: true, mirror: mirror });
+  } else if (clipsOn && stretch.phase === 'intro' && !stretch.videoMiss[idleUrl]) {
+    videoOn = parkIdle(idleUrl);
+  } else if (clipsOn && stretch.phase === 'demo' && moveUrl && !stretch.videoMiss[moveUrl]) {
+    videoOn = parkMove(moveUrl, { mode: 'demo', loop: false, play: true, mirror: mirror });
+  } else if (clipsOn && stretch.holdFrame && (stretch.phase === 'hold' || stretch.phase === 'celebrate') && moveUrl && !stretch.videoMiss[moveUrl]) {
+    videoOn = parkMove(moveUrl, { mode: 'hold', loop: false, pause: true, mirror: mirror, breathe: stretch.phase === 'hold' });
+  } else {
+    hideCoachClip(document.getElementById('coachIdle'));
+    hideCoachClip(document.getElementById('coachMove'));
   }
   if (pose.getAttribute('src') !== still) pose.src = still || '';
-  pose.classList.toggle('mirror', mirror && !clipOn);
-  if (clip) clip.classList.toggle('mirror', mirror && clipOn);
-  const breathe = stretch.phase === 'hold' && !clipOn && !reduceMotion;
-  pose.classList.toggle('breathe', breathe);
-  pose.style.transition = stretch.phase === 'intro' ? 'none' : '';
+  pose.classList.toggle('mirror', mirror && !videoOn);
+  const breatheStill = !videoOn && stretch.phase === 'hold' && !reduceMotion;
+  pose.classList.toggle('breathe', breatheStill);
+  pose.style.transition = stretch.phase === 'intro' || stretch.phase === 'demo' ? 'none' : '';
   let mix = 0;
-  if (clipOn) mix = 0;
-  else if (stretch.phase === 'hold' || stretch.phase === 'celebrate') mix = 1;
+  if (videoOn) mix = 0;
+  else if (stretch.phase === 'hold' || stretch.phase === 'celebrate' || stretch.phase === 'demo') mix = 1;
   else if (stretch.phase === 'intro' && moveId && !reduceMotion) mix = introPoseMix(stretch.poseClock || 0);
-  else mix = 0;
   pose.style.opacity = String(mix);
 }
 
 function feedbackKey() {
   if (!stretch) return '';
-  if (stretch.phase === 'intro') return 'stretchGetReady';
+  if (stretch.phase === 'intro' || stretch.phase === 'demo') return 'stretchGetReady';
   if (stretch.phase === 'celebrate') return 'stretchNice';
   if (stretch.mode === 'coach') return stretch.coachReason === 'stretchCameraDenied' ? 'stretchCameraDenied' : 'stretchCoachOnly';
   if (!stretch.cameraReady && !stretch.sawPose) return 'stretchCameraWaiting';

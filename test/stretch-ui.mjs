@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const chromePath = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const outDir = process.env.SHOT_DIR || '/tmp/hitall-shots';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.mp4': 'video/mp4' };
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
@@ -229,6 +229,31 @@ await page.waitForSelector('#stretchNudge');
 await page.screenshot({ path: join(outDir, 'widget-nudge.png') });
 await page.click('#nudgeLater');
 await page.waitForFunction(() => !document.getElementById('stretchNudge'));
+
+await page.evaluate(() => {
+  HitallStretchUI.tune({ holdScale: 1, introMs: 1500, celebrateMs: 400, studioPreview: true, silent: true, clips: true });
+  HitallStretchUI.open();
+});
+await page.waitForFunction(() => {
+  const idle = document.getElementById('coachIdle');
+  const s = HitallStretchUI.state();
+  const src = idle && (idle.currentSrc || idle.src);
+  return s && s.phase === 'intro' && idle && /00-neutral\.mp4/.test(src) && idle.readyState >= 2 && !idle.paused;
+}, { timeout: 8000 });
+await page.waitForFunction(() => {
+  const s = HitallStretchUI.state();
+  const mv = document.getElementById('coachMove');
+  const src = mv && (mv.currentSrc || mv.src);
+  return s && s.phase === 'hold' && s.moveId === 'neckTiltL' && mv && mv.paused
+    && mv.currentTime > 2.2 && mv.currentTime < 3.05 && /01-neck-tilt-left\.mp4/.test(src);
+}, { timeout: 12000 });
+await page.evaluate(() => HitallStretchUI.seek('armSwing'));
+await page.waitForFunction(() => {
+  const mv = document.getElementById('coachMove');
+  const src = mv && (mv.currentSrc || mv.src);
+  return mv && /12-arm-swing-release\.mp4/.test(src) && mv.loop && !mv.paused && mv.readyState >= 2;
+}, { timeout: 8000 });
+await page.evaluate(() => HitallStretchUI.close());
 
 if (errors.length) fail('page errors:\n' + errors.join('\n'));
 

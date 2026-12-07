@@ -65,6 +65,8 @@
 }
 .coach-clip.on { opacity: 1; }
 .coach-clip.mirror { transform: scaleX(-1); }
+.coach-clip.hold { animation: coachBreath 3.6s ease-in-out infinite; }
+.coach-clip.mirror.hold { animation: coachBreathMirror 3.6s ease-in-out infinite; }
 @keyframes coachBreath {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.015); }
@@ -208,6 +210,7 @@
 @keyframes stretchDue { 50% { transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) {
   .bingo.go .bingo-word, .bingo.go .bingo-sub, .bingo.go .bingo-burst, .cam-frame.perfect { animation: none; }
+  .coach-clip.hold, .coach-clip.mirror.hold { animation: none; }
   .coach-photo { transition: none; }
   .coach-photo.breathe, .coach-photo.mirror.breathe { animation: none; }
   #tbStretch.due::after { animation: none; }

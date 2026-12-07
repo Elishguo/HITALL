@@ -228,6 +228,16 @@
     if (!photo) return '';
     return photo.replace(/\/([^/]+)\.jpg$/, '/video/$1.mp4');
   }
+  function coachNeutralClip() {
+    return 'stretch/coach/video/00-neutral.mp4';
+  }
+  /* The clip leaves neutral, holds the pose near the middle, then eases back.
+     16–19 (lunges and hamstrings) settle a little later than the others. */
+  function coachPoseTime(moveId) {
+    if (!COACH_PHOTOS[moveId]) return 0;
+    if (moveId === 'lungeL' || moveId === 'lungeR' || moveId === 'hamstringL' || moveId === 'hamstringR') return 2.8;
+    return 2.5;
+  }
 
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -494,8 +504,14 @@
     const celebrate = opts && opts.celebrateMs != null ? opts.celebrateMs : CELEBRATE_MS;
     const ids = (opts && opts.routine) || STRETCH_ROUTINE;
     let holds = 0;
-    for (let i = 0; i < ids.length; i++) holds += STRETCH_MOVES[ids[i]].holdMs;
-    return holds + ids.length * intro + Math.max(0, ids.length - 1) * celebrate;
+    let demo = 0;
+    const withClips = !(opts && opts.clips === false);
+    for (let i = 0; i < ids.length; i++) {
+      const move = STRETCH_MOVES[ids[i]];
+      holds += move.holdMs;
+      if (withClips && !move.timer) demo += coachPoseTime(ids[i]) * 1000;
+    }
+    return holds + ids.length * intro + demo + Math.max(0, ids.length - 1) * celebrate;
   }
 
   function withJoints(base, patch) {
@@ -652,6 +668,8 @@
     COACH_PHOTOS: COACH_PHOTOS,
     COACH_PHOTO_MIRROR: COACH_PHOTO_MIRROR,
     coachClipUrl: coachClipUrl,
+    coachNeutralClip: coachNeutralClip,
+    coachPoseTime: coachPoseTime,
     SAMPLE_POSES: SAMPLE_POSES,
     POSE_FEEDBACK_KEYS: POSE_FEEDBACK_KEYS,
     INTRO_MS: INTRO_MS,

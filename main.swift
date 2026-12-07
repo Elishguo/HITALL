@@ -275,6 +275,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                               forMainFrameOnly: true))
         let config = WKWebViewConfiguration()
         config.userContentController = controller
+        // Coach clips are muted files inside the bundle. An empty set lets
+        // WKWebView autoplay them; a missing clip falls back to the still.
+        config.mediaTypesRequiringUserActionForPlayback = []
 
         webView = WidgetWebView(frame: NSRect(origin: .zero, size: window.frame.size), configuration: config)
         webView.autoresizingMask = [.width, .height]

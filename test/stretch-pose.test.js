@@ -39,7 +39,7 @@ check('desk and standing routines are editable lists of 10–15s holds', () => {
 check('desk routine is about three minutes and standing is a shorter add-on', () => {
   const desk = pose.routineTimelineMs();
   const standing = pose.routineTimelineMs({ routine: pose.STRETCH_ROUTINES.standing.moves });
-  assert.ok(desk >= 2.6 * 60 * 1000 && desk <= 3.5 * 60 * 1000, 'desk ' + desk);
+  assert.ok(desk >= 2.6 * 60 * 1000 && desk <= 4 * 60 * 1000, 'desk ' + desk);
   assert.ok(standing >= 70 * 1000 && standing <= 2.5 * 60 * 1000, 'standing ' + standing);
 });
 
@@ -138,6 +138,21 @@ check('every routine move has a bundled coach photo', () => {
   assert.strictEqual(pose.coachClipUrl('tricepsL'), 'stretch/coach/video/05-overhead-triceps-left.mp4');
   assert.strictEqual(pose.coachClipUrl('lungeL'), 'stretch/coach/video/17-low-lunge-right-leg-back.mp4');
   assert.strictEqual(pose.coachClipUrl('nope'), '');
+  assert.strictEqual(pose.coachNeutralClip(), 'stretch/coach/video/00-neutral.mp4');
+  assert.strictEqual(pose.coachPoseTime('neckTiltL'), 2.5);
+  assert.strictEqual(pose.coachPoseTime('quadR'), 2.5);
+  assert.strictEqual(pose.coachPoseTime('lungeL'), 2.8);
+  assert.strictEqual(pose.coachPoseTime('lungeR'), 2.8);
+  assert.strictEqual(pose.coachPoseTime('hamstringL'), 2.8);
+  assert.strictEqual(pose.coachPoseTime('hamstringR'), 2.8);
+  assert.strictEqual(pose.coachPoseTime('nope'), 0);
+  const seen = new Set();
+  for (const id of Object.keys(pose.COACH_PHOTOS)) {
+    const url = id === 'neutral' ? pose.coachNeutralClip() : pose.coachClipUrl(id);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', url)), url);
+    seen.add(url);
+  }
+  assert.strictEqual(seen.size, 20);
 });
 
 check('BINGO stays BINGO and the small line is translated', () => {
