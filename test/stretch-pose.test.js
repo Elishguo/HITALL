@@ -122,6 +122,21 @@ check('hands behind the head, arms wide, and a fold each reject a resting postur
   assert.strictEqual(pose.evaluatePose(pose.SAMPLE_POSES.neutral, 'quadL').feedback, 'stretchFeedbackLegs');
 });
 
+check('every routine move has a bundled coach photo', () => {
+  const ids = pose.STRETCH_ROUTINES.desk.moves.concat(pose.STRETCH_ROUTINES.standing.moves);
+  const missing = [];
+  for (const id of ids) {
+    const rel = pose.COACH_PHOTOS[id];
+    assert.ok(rel, id + ' has no photo path');
+    const file = path.join(__dirname, '..', rel);
+    if (!fs.existsSync(file)) missing.push(id + ' -> ' + rel);
+  }
+  assert.deepStrictEqual(missing, []);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', pose.COACH_PHOTOS.neutral)));
+  assert.strictEqual(pose.COACH_PHOTO_MIRROR.neckDiagR, true);
+  assert.strictEqual(pose.COACH_PHOTOS.neckDiagL, pose.COACH_PHOTOS.neckDiagR);
+});
+
 check('the copy does not name a source video', () => {
   const blob = ['stretch/pose.js', 'stretch/session.js', 'widget.html', 'README.md'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
   assert.ok(!/MIZI|Bilibili|BV1a6/i.test(blob));

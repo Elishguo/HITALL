@@ -179,96 +179,6 @@ const STRETCH_STRINGS = {
 };
 Object.keys(STRETCH_STRINGS).forEach(k => Object.assign(L10N[k], STRETCH_STRINGS[k]));
 
-/* Coach figure, 100×160, facing the user. Screen-left is the user's left. */
-const COACH_REST = {
-  head: [50, 28], neck: [50, 46],
-  shL: [34, 54], shR: [66, 54],
-  elL: [24, 80], elR: [76, 80],
-  wrL: [28, 106], wrR: [72, 106],
-  hipL: [42, 112], hipR: [58, 112],
-  knL: [36, 134], knR: [64, 134],
-  anL: [32, 156], anR: [68, 156],
-};
-function coachPose(patch) {
-  const out = {};
-  for (const k in COACH_REST) out[k] = COACH_REST[k].slice();
-  for (const k in patch) out[k] = patch[k].slice();
-  return out;
-}
-const COACH = {
-  rest: coachPose({}),
-  neckTiltL: coachPose({ head: [32, 40], neck: [42, 48] }),
-  neckTiltR: coachPose({ head: [68, 40], neck: [58, 48] }),
-  neckDiagL: coachPose({ head: [36, 52], neck: [44, 50], elR: [58, 34], wrR: [40, 42], elL: [22, 84], wrL: [24, 108] }),
-  neckDiagR: coachPose({ head: [64, 52], neck: [56, 50], elL: [42, 34], wrL: [60, 42], elR: [78, 84], wrR: [76, 108] }),
-  handsBehindHead: coachPose({
-    head: [50, 30], elL: [14, 44], elR: [86, 44], wrL: [42, 34], wrR: [58, 34], shL: [32, 56], shR: [68, 56],
-  }),
-  tricepsL: coachPose({
-    head: [46, 30], elL: [36, 16], wrL: [54, 32], elR: [48, 26], wrR: [38, 18], shL: [36, 56], shR: [64, 52],
-  }),
-  tricepsR: coachPose({
-    head: [54, 30], elR: [64, 16], wrR: [46, 32], elL: [52, 26], wrL: [62, 18], shR: [64, 56], shL: [36, 52],
-  }),
-  armsWide: coachPose({
-    elL: [16, 72], wrL: [4, 92], elR: [84, 72], wrR: [96, 92], shL: [30, 56], shR: [70, 56],
-  }),
-  crossL: coachPose({ elL: [50, 66], wrL: [72, 52], elR: [78, 78], wrR: [70, 96] }),
-  crossR: coachPose({ elR: [50, 66], wrR: [28, 52], elL: [22, 78], wrL: [30, 96] }),
-  sideBendL: coachPose({
-    head: [34, 36], neck: [40, 48], shL: [26, 64], shR: [68, 46],
-    elR: [76, 24], wrR: [84, 8], elL: [24, 86], wrL: [28, 108],
-  }),
-  sideBendR: coachPose({
-    head: [66, 36], neck: [60, 48], shR: [74, 64], shL: [32, 46],
-    elL: [24, 24], wrL: [16, 8], elR: [76, 86], wrR: [72, 108],
-  }),
-  armSwing: coachPose({ elL: [22, 76], wrL: [18, 102], elR: [78, 76], wrR: [82, 102] }),
-  openBreath: coachPose({
-    elL: [12, 58], wrL: [2, 56], elR: [88, 58], wrR: [98, 56], shL: [32, 54], shR: [68, 54],
-  }),
-  quadL: coachPose({ knL: [40, 118], anL: [44, 102], wrL: [42, 108], elL: [36, 96] }),
-  quadR: coachPose({ knR: [60, 118], anR: [56, 102], wrR: [58, 108], elR: [64, 96] }),
-  lungeL: coachPose({
-    hipL: [40, 116], hipR: [62, 114], knL: [28, 132], anL: [22, 156],
-    knR: [82, 140], anR: [98, 156], wrL: [30, 122], elL: [34, 108],
-  }),
-  lungeR: coachPose({
-    hipR: [60, 116], hipL: [38, 114], knR: [72, 132], anR: [78, 156],
-    knL: [18, 140], anL: [2, 156], wrR: [70, 122], elR: [66, 108],
-  }),
-  hamstringL: coachPose({
-    head: [38, 78], neck: [42, 90], shL: [34, 98], shR: [58, 96],
-    wrL: [32, 124], elL: [34, 110], anL: [24, 156], knL: [30, 136],
-  }),
-  hamstringR: coachPose({
-    head: [62, 78], neck: [58, 90], shR: [66, 98], shL: [42, 96],
-    wrR: [68, 124], elR: [66, 110], anR: [76, 156], knR: [70, 136],
-  }),
-};
-const COACH_FOCUS = {
-  neckTiltL: { head: 1, neck: 1 },
-  neckTiltR: { head: 1, neck: 1 },
-  neckDiagL: { head: 1, neck: 1, wrR: 1, elR: 1 },
-  neckDiagR: { head: 1, neck: 1, wrL: 1, elL: 1 },
-  handsBehindHead: { elL: 1, elR: 1, wrL: 1, wrR: 1 },
-  tricepsL: { elL: 1, wrL: 1, wrR: 1 },
-  tricepsR: { elR: 1, wrR: 1, wrL: 1 },
-  armsWide: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
-  crossL: { elL: 1, wrL: 1 },
-  crossR: { elR: 1, wrR: 1 },
-  sideBendL: { head: 1, wrR: 1, elR: 1 },
-  sideBendR: { head: 1, wrL: 1, elL: 1 },
-  armSwing: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
-  openBreath: { elL: 1, wrL: 1, elR: 1, wrR: 1 },
-  quadL: { knL: 1, anL: 1, wrL: 1 },
-  quadR: { knR: 1, anR: 1, wrR: 1 },
-  lungeL: { knL: 1, anR: 1, hipL: 1 },
-  lungeR: { knR: 1, anL: 1, hipR: 1 },
-  hamstringL: { head: 1, wrL: 1, anL: 1 },
-  hamstringR: { head: 1, wrR: 1, anR: 1 },
-};
-
 const SKEL_BONES = [
   ['leftShoulder', 'rightShoulder'],
   ['leftShoulder', 'leftElbow'], ['leftElbow', 'leftWrist'],
@@ -310,7 +220,6 @@ function setStretchRoutine(id) {
   stretch.introLeft = stretch.introMs;
   stretch.matched = false;
   stretch.seen = false;
-  stretch.drawn = null;
 }
 function seekStretch(moveId) {
   if (!stretch || !moveId) return;
@@ -380,7 +289,6 @@ function openStretch() {
     native: false,
     stream: null,
     timers: [],
-    drawn: null,
     audio: null,
   };
   Object.assign(stretch, stretchTune);
@@ -423,8 +331,9 @@ function mountStretch() {
       <div class="stretch-count" id="stretchCount"></div>
       <button type="button" class="stretch-back" id="stretchBack"></button>
     </div>
-    <div class="stretch-stage">
-      <canvas id="stretchCoach"></canvas>
+    <div class="stretch-stage" id="stretchStage">
+      <img class="coach-photo" id="coachA" alt="">
+      <img class="coach-photo" id="coachB" alt="">
       <div class="stage-tag" id="stretchCoachTag"></div>
       <div class="stretch-toast" id="stretchToast" hidden></div>
     </div>
@@ -609,23 +518,50 @@ function stretchLoop(ts) {
       if (stretch.celebrateLeft <= 0) advanceStretch(false);
     }
   }
-  stepCoach();
+  showCoachPhoto();
   paintStretch();
   stretch.raf = requestAnimationFrame(stretchLoop);
 }
-function stepCoach() {
-  if (!stretch) return;
-  const id = stretch.phase === 'done' ? 'rest' : (currentMove() || {}).id;
-  const target = COACH[id] || COACH.rest;
-  if (!stretch.drawn) {
-    stretch.drawn = {};
-    for (const k in target) stretch.drawn[k] = target[k].slice();
+function showCoachPhoto() {
+  if (!stretch || !window.HitallPose) return;
+  const photos = HitallPose.COACH_PHOTOS || {};
+  const mirrorMap = HitallPose.COACH_PHOTO_MIRROR || {};
+  let id = 'neutral';
+  if (stretch.phase === 'hold') {
+    const move = currentMove();
+    if (move && photos[move.id]) id = move.id;
   }
-  const k = reduceMotion ? 0.4 : 0.1;
-  for (const key in target) {
-    if (!stretch.drawn[key]) stretch.drawn[key] = target[key].slice();
-    stretch.drawn[key][0] += (target[key][0] - stretch.drawn[key][0]) * k;
-    stretch.drawn[key][1] += (target[key][1] - stretch.drawn[key][1]) * k;
+  const src = photos[id] || photos.neutral;
+  if (!src) return;
+  const mirror = !!mirrorMap[id];
+  const key = src + (mirror ? '#mirror' : '');
+  const a = document.getElementById('coachA');
+  const b = document.getElementById('coachB');
+  if (!a || !b) return;
+  const breathe = stretch.phase === 'hold' && !reduceMotion;
+  if (stretch.photoKey === key) {
+    const front = a.classList.contains('show') ? a : b;
+    front.classList.toggle('breathe', breathe);
+    return;
+  }
+  stretch.photoKey = key;
+  const front = a.classList.contains('show') ? a : (b.classList.contains('show') ? b : null);
+  const back = front === a ? b : a;
+  back.classList.toggle('mirror', mirror);
+  back.classList.toggle('breathe', breathe);
+  const reveal = () => {
+    back.classList.add('show');
+    if (front && front !== back) {
+      front.classList.remove('show');
+      front.classList.remove('breathe');
+    }
+  };
+  if (back.getAttribute('src') !== src) {
+    back.onload = () => { if (stretch && stretch.photoKey === key) reveal(); };
+    back.src = src;
+    if (back.complete && back.naturalWidth) reveal();
+  } else {
+    reveal();
   }
 }
 
@@ -693,7 +629,6 @@ function paintStretch() {
   const video = $('stretchVideo');
   const img = $('stretchImg');
   if (stretch.studioPreview) { video.hidden = true; img.hidden = true; }
-  drawCoach($('stretchCoach'));
   drawSkeleton($('stretchSkel'), video, img);
 }
 function fitCanvas(canvas) {
@@ -705,96 +640,6 @@ function fitCanvas(canvas) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx: ctx, w: w, h: h };
-}
-function drawCoach(canvas) {
-  const box = fitCanvas(canvas);
-  if (!box || !stretch || !stretch.drawn) return;
-  const ctx = box.ctx, w = box.w, h = box.h;
-  ctx.clearRect(0, 0, w, h);
-  const bob = reduceMotion ? 0 : Math.sin(performance.now() / 760) * (stretch.phase === 'done' ? 0.6 : 1.4);
-  const focus = COACH_FOCUS[(currentMove() || {}).id] || {};
-  function pt(name, upper) {
-    let x = stretch.drawn[name][0], y = stretch.drawn[name][1];
-    if ((currentMove() || {}).id === 'armSwing' && !reduceMotion && stretch.phase !== 'done') {
-      const s = Math.sin(performance.now() / 280);
-      if (name === 'elL') { x += s * 16; y -= Math.abs(s) * 8; }
-      if (name === 'wrL') { x += s * 26; y -= Math.abs(s) * 14; }
-      if (name === 'elR') { x -= s * 16; y -= Math.abs(s) * 8; }
-      if (name === 'wrR') { x -= s * 26; y -= Math.abs(s) * 14; }
-    }
-    return [
-      w * (0.14 + 0.72 * x / 100),
-      h * (0.05 + 0.90 * y / 160) + (upper ? bob : bob * 0.25),
-    ];
-  }
-  const feetL = pt('anL', false), feetR = pt('anR', false);
-  ctx.fillStyle = 'rgba(226,182,87,.16)';
-  ctx.beginPath();
-  ctx.ellipse((feetL[0] + feetR[0]) / 2, Math.max(feetL[1], feetR[1]) + 2, w * 0.11, Math.max(3, h * 0.012), 0, 0, Math.PI * 2);
-  ctx.fill();
-  const head = pt('head', true), neck = pt('neck', true);
-  const r = Math.max(16, Math.min(w, h) * 0.075);
-  const celebrate = stretch.phase === 'celebrate';
-  ctx.beginPath();
-  ctx.arc(head[0], head[1], r * (celebrate ? 2.15 : 1.85), 0, Math.PI * 2);
-  ctx.strokeStyle = celebrate ? 'rgba(246,231,193,.9)' : 'rgba(226,182,87,.45)';
-  ctx.lineWidth = celebrate ? 3 : 1.6;
-  ctx.stroke();
-  const limbW = Math.max(7, Math.min(w, h) * 0.026);
-  function limb(a, b, hot) {
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.strokeStyle = hot ? '#E2B657' : '#F4E6C4';
-    ctx.lineWidth = hot ? limbW * 1.15 : limbW;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-  }
-  const shL = pt('shL', true), shR = pt('shR', true);
-  const hipL = pt('hipL', false), hipR = pt('hipR', false);
-  const midS = [(shL[0] + shR[0]) / 2, (shL[1] + shR[1]) / 2];
-  const midH = [(hipL[0] + hipR[0]) / 2, (hipL[1] + hipR[1]) / 2];
-  limb(hipL, pt('knL', false), false); limb(pt('knL', false), feetL, false);
-  limb(hipR, pt('knR', false), false); limb(pt('knR', false), feetR, false);
-  limb(hipL, hipR, false);
-  limb(midS, midH, !!focus.neck);
-  limb(shL, pt('elL', true), !!(focus.elL || focus.shL)); limb(pt('elL', true), pt('wrL', true), !!(focus.elL || focus.wrL));
-  limb(shR, pt('elR', true), !!(focus.elR || focus.shR)); limb(pt('elR', true), pt('wrR', true), !!(focus.elR || focus.wrR));
-  limb(shL, shR, !!(focus.shL || focus.shR));
-  limb(midS, neck, !!focus.neck);
-  limb(neck, head, !!focus.head || !!focus.neck);
-  const joints = ['shL', 'shR', 'elL', 'elR', 'wrL', 'wrR', 'hipL', 'hipR'];
-  for (let i = 0; i < joints.length; i++) {
-    const j = pt(joints[i], joints[i][0] !== 'h');
-    ctx.beginPath();
-    ctx.arc(j[0], j[1], limbW * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = focus[joints[i]] ? '#F6E7C1' : '#E2B657';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#1A140C';
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.arc(head[0], head[1], r, 0, Math.PI * 2);
-  ctx.fillStyle = '#14110E';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#E2B657';
-  ctx.stroke();
-  const dx = head[0] - neck[0], dy = head[1] - neck[1];
-  const len = Math.hypot(dx, dy) || 1;
-  const px = -dy / len, py = dx / len;
-  ctx.fillStyle = '#E2B657';
-  [[1, 1], [-1, 1]].forEach(s => {
-    ctx.beginPath();
-    ctx.arc(head[0] + px * r * 0.34 * s[0], head[1] + py * r * 0.34 * s[0] + r * 0.08, Math.max(1.6, r * 0.09), 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.beginPath();
-  ctx.strokeStyle = 'rgba(226,182,87,.85)';
-  ctx.lineWidth = 1.4;
-  ctx.arc(head[0], head[1] + r * 0.28, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
 }
 function coverBox(srcW, srcH, dstW, dstH) {
   const s = Math.max(dstW / srcW, dstH / srcH);

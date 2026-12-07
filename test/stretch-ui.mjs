@@ -148,7 +148,7 @@ for (const id of ['sideBendL', 'tricepsL', 'handsBehindHead', 'quadL']) {
     const s = HitallStretchUI.state();
     return s && s.moveId === moveId && (s.matched || s.timer);
   }, { timeout: 4000 }, id);
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise(r => setTimeout(r, 560));
   const file = id === 'sideBendL' ? 'stretch-sidebend.png' : id === 'tricepsL' ? 'stretch-triceps.png' : id === 'quadL' ? 'stretch-quad.png' : 'stretch-chest.png';
   await page.screenshot({ path: join(outDir, file) });
 }

@@ -42,12 +42,28 @@
 .stretch-stage {
   grid-column: 1; grid-row: 2; position: relative; min-height: 0;
   border-radius: 18px; overflow: hidden;
-  background:
-    radial-gradient(ellipse 55% 48% at 50% 42%, rgba(226,182,87,.20), transparent 68%),
-    linear-gradient(180deg, #1C1610 0%, #0C0A08 100%);
+  background: #000;
   box-shadow: inset 0 0 0 1px rgba(226,182,87,.28);
 }
-.stretch-stage canvas { width: 100%; height: 100%; display: block; }
+.coach-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: #000;
+  opacity: 0; transform: scale(1);
+  transition: opacity .42s ease;
+  pointer-events: none;
+}
+.coach-photo.show { opacity: 1; }
+.coach-photo.mirror { transform: scaleX(-1); }
+.coach-photo.breathe { animation: coachBreath 3.6s ease-in-out infinite; }
+.coach-photo.mirror.breathe { animation: coachBreathMirror 3.6s ease-in-out infinite; }
+@keyframes coachBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+@keyframes coachBreathMirror {
+  0%, 100% { transform: scaleX(-1) scale(1); }
+  50% { transform: scaleX(-1) scale(1.015); }
+}
 .stage-tag, .cam-tag {
   position: absolute; top: 10px; left: 12px; z-index: 2; pointer-events: none;
   font-size: 10px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase;
@@ -144,5 +160,7 @@
 @keyframes stretchDue { 50% { transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) {
   .stretch-toast { animation: none; }
+  .coach-photo { transition: none; }
+  .coach-photo.breathe, .coach-photo.mirror.breathe { animation: none; }
   #tbStretch.due::after { animation: none; }
 }

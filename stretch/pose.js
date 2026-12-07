@@ -192,6 +192,33 @@
   };
   const STRETCH_ROUTINE = DESK_MOVES;
 
+  /* Paths are relative to widget.html. Image-left is the user's left.
+     neckDiagR has no dedicated photo; the session mirrors the left diagonal. */
+  const COACH_PHOTOS = {
+    neutral: 'stretch/coach/00-neutral.jpg',
+    neckTiltL: 'stretch/coach/01-neck-tilt-left.jpg',
+    neckTiltR: 'stretch/coach/02-neck-tilt-right.jpg',
+    neckDiagL: 'stretch/coach/03-neck-diagonal-stretch.jpg',
+    neckDiagR: 'stretch/coach/03-neck-diagonal-stretch.jpg',
+    handsBehindHead: 'stretch/coach/04-hands-clasped-behind-head.jpg',
+    tricepsL: 'stretch/coach/05-overhead-triceps-left.jpg',
+    tricepsR: 'stretch/coach/06-overhead-triceps-right.jpg',
+    armsWide: 'stretch/coach/07-arms-open-wide.jpg',
+    crossL: 'stretch/coach/08-cross-body-shoulder-left.jpg',
+    crossR: 'stretch/coach/09-cross-body-shoulder-right.jpg',
+    sideBendL: 'stretch/coach/10-side-bend-left.jpg',
+    sideBendR: 'stretch/coach/11-side-bend-right.jpg',
+    armSwing: 'stretch/coach/12-arm-swing-release.jpg',
+    openBreath: 'stretch/coach/13-arms-open-breathing.jpg',
+    quadL: 'stretch/coach/14-quad-stretch-left.jpg',
+    quadR: 'stretch/coach/15-quad-stretch-right.jpg',
+    lungeL: 'stretch/coach/17-low-lunge-right-leg-back.jpg',
+    lungeR: 'stretch/coach/16-low-lunge-left-leg-back.jpg',
+    hamstringL: 'stretch/coach/18-hamstring-fold-left.jpg',
+    hamstringR: 'stretch/coach/19-hamstring-fold-right.jpg',
+  };
+  const COACH_PHOTO_MIRROR = { neckDiagR: true };
+
   const INTRO_MS = 800;
   const CELEBRATE_MS = 500;
 
@@ -615,6 +642,8 @@
     STRETCH_ROUTINE: STRETCH_ROUTINE,
     STRETCH_ROUTINES: STRETCH_ROUTINES,
     STRETCH_MOVES: STRETCH_MOVES,
+    COACH_PHOTOS: COACH_PHOTOS,
+    COACH_PHOTO_MIRROR: COACH_PHOTO_MIRROR,
     SAMPLE_POSES: SAMPLE_POSES,
     POSE_FEEDBACK_KEYS: POSE_FEEDBACK_KEYS,
     INTRO_MS: INTRO_MS,

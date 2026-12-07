@@ -39,7 +39,7 @@ open HITALL.app        # optional: move it to /Applications
 | --- | --- |
 | `main.swift` | Single-file AppKit app: borderless, resizable, transparent window |
 | `widget.html` | The widget itself (CSS, JS and holiday data inline) |
-| `stretch/` | Desk-stretch routine, pose matching, coach and session UI |
+| `stretch/` | Desk-stretch routine, pose matching, session UI, and the coach photos |
 | `Info.plist` | Bundle info (`com.elish.hitall`, macOS 13+). Includes the camera prompt |
 | `AppIcon.iconset/`, `icon-src/` | App icon PNGs and the SVG source |
 | `build.sh` | Compile, assemble and ad-hoc sign |

@@ -27,8 +27,9 @@ cp build-tmp/HITALL "$APP/Contents/MacOS/HITALL"
 chmod +x "$APP/Contents/MacOS/HITALL"
 cp Info.plist "$APP/Contents/Info.plist"
 cp widget.html "$APP/Contents/Resources/widget.html"
-mkdir -p "$APP/Contents/Resources/stretch"
+mkdir -p "$APP/Contents/Resources/stretch/coach"
 cp stretch/pose.js stretch/session.js stretch/session.css "$APP/Contents/Resources/stretch/"
+cp stretch/coach/*.jpg "$APP/Contents/Resources/stretch/coach/"
 # Camera prompt localisation. The app is not sandboxed, so the camera entitlement is not required.
 for loc in en zh-Hans zh-Hant; do
   if [ -f "$loc.lproj/InfoPlist.strings" ]; then
