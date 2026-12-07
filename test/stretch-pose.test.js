@@ -135,6 +135,16 @@ check('every routine move has a bundled coach photo', () => {
   assert.ok(fs.existsSync(path.join(__dirname, '..', pose.COACH_PHOTOS.neutral)));
   assert.strictEqual(pose.COACH_PHOTO_MIRROR.neckDiagR, true);
   assert.strictEqual(pose.COACH_PHOTOS.neckDiagL, pose.COACH_PHOTOS.neckDiagR);
+  assert.strictEqual(pose.coachClipUrl('tricepsL'), 'stretch/coach/video/05-overhead-triceps-left.mp4');
+  assert.strictEqual(pose.coachClipUrl('lungeL'), 'stretch/coach/video/17-low-lunge-right-leg-back.mp4');
+  assert.strictEqual(pose.coachClipUrl('nope'), '');
+});
+
+check('BINGO stays BINGO and the small line is translated', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../stretch/session.js'), 'utf8');
+  assert.strictEqual(src.split("stretchBingo: 'BINGO!'").length - 1, 3);
+  assert.ok(src.includes("stretchNice: 'Nice'"));
+  assert.strictEqual(src.split("stretchNice: '做得好'").length - 1, 2);
 });
 
 check('the copy does not name a source video', () => {

@@ -30,6 +30,10 @@ cp widget.html "$APP/Contents/Resources/widget.html"
 mkdir -p "$APP/Contents/Resources/stretch/coach"
 cp stretch/pose.js stretch/session.js stretch/session.css "$APP/Contents/Resources/stretch/"
 cp stretch/coach/*.jpg "$APP/Contents/Resources/stretch/coach/"
+if compgen -G "stretch/coach/video/*.mp4" > /dev/null; then
+  mkdir -p "$APP/Contents/Resources/stretch/coach/video"
+  cp stretch/coach/video/*.mp4 "$APP/Contents/Resources/stretch/coach/video/"
+fi
 # Camera prompt localisation. The app is not sandboxed, so the camera entitlement is not required.
 for loc in en zh-Hans zh-Hant; do
   if [ -f "$loc.lproj/InfoPlist.strings" ]; then

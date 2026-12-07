@@ -33,6 +33,9 @@ const STRETCH_STRINGS = {
     stretchCameraDenied: 'Camera is off. You can still follow along on a timer.',
     stretchCameraWaiting: 'Looking for you…',
     stretchNice: 'Nice',
+    stretchBingo: 'BINGO!',
+    stretchChime: 'Sound',
+    stretchMuted: 'Muted',
     stretchDoneTitle: "That's the set",
     stretchDoneBody: 'Shake your hands out and sit back when you are ready.',
     stretchAgain: 'Do it again',
@@ -89,7 +92,10 @@ const STRETCH_STRINGS = {
     stretchCoachOnly: '跟着示范做，这个动作会按时间自动切换',
     stretchCameraDenied: '摄像头已关闭。你仍然可以按时间跟着做。',
     stretchCameraWaiting: '正在寻找你…',
-    stretchNice: '到位',
+    stretchNice: '做得好',
+    stretchBingo: 'BINGO!',
+    stretchChime: '声音',
+    stretchMuted: '静音',
     stretchDoneTitle: '这一组做完了',
     stretchDoneBody: '甩甩手，准备好了就坐回去。',
     stretchAgain: '再来一组',
@@ -146,7 +152,10 @@ const STRETCH_STRINGS = {
     stretchCoachOnly: '跟著示範做，這個動作會按時間自動切換',
     stretchCameraDenied: '相機已關閉。你仍然可以按時間跟著做。',
     stretchCameraWaiting: '正在尋找你…',
-    stretchNice: '到位',
+    stretchNice: '做得好',
+    stretchBingo: 'BINGO!',
+    stretchChime: '聲音',
+    stretchMuted: '靜音',
     stretchDoneTitle: '這一組做完了',
     stretchDoneBody: '甩甩手，準備好了就坐回去。',
     stretchAgain: '再來一組',
@@ -218,6 +227,7 @@ function setStretchRoutine(id) {
   stretch.recorded = false;
   stretch.paused = false;
   stretch.introLeft = stretch.introMs;
+  stretch.poseClock = 0;
   stretch.matched = false;
   stretch.seen = false;
 }
@@ -282,6 +292,11 @@ function openStretch() {
     holdScale: 1,
     studioPreview: false,
     silent: false,
+    clips: true,
+    chime: true,
+    videoMiss: {},
+    preloads: {},
+    poseClock: 0,
     routine: 'desk',
     points: null,
     sawPose: false,
@@ -313,6 +328,8 @@ function teardownStretch() {
   if (stretch.audio) { try { stretch.audio.close(); } catch (e) {} stretch.audio = null; }
   const img = document.getElementById('stretchImg');
   if (img) img.removeAttribute('src');
+  const clip = document.getElementById('coachClip');
+  if (clip) { clip.pause(); clip.removeAttribute('src'); clip.classList.remove('on'); }
 }
 function stopStretchStream() {
   if (!stretch || !stretch.stream) return;
@@ -332,20 +349,26 @@ function mountStretch() {
       <button type="button" class="stretch-back" id="stretchBack"></button>
     </div>
     <div class="stretch-stage" id="stretchStage">
-      <img class="coach-photo" id="coachA" alt="">
-      <img class="coach-photo" id="coachB" alt="">
+      <img class="coach-photo show" id="coachNeutral" alt="">
+      <img class="coach-photo" id="coachPose" alt="">
+      <video class="coach-clip" id="coachClip" muted loop playsinline></video>
       <div class="stage-tag" id="stretchCoachTag"></div>
-      <div class="stretch-toast" id="stretchToast" hidden></div>
-    </div>
-    <div class="cam-card">
-      <div class="cam-frame" id="stretchCam">
-        <div class="cam-mirror">
-          <video id="stretchVideo" playsinline autoplay muted></video>
-          <img id="stretchImg" alt="">
-          <canvas id="stretchSkel"></canvas>
+      <div class="bingo" id="stretchBingo" hidden>
+        <div class="bingo-burst"></div>
+        <canvas id="bingoBits"></canvas>
+        <div class="bingo-word" id="bingoWord">BINGO!</div>
+        <div class="bingo-sub" id="bingoSub"></div>
+      </div>
+      <div class="cam-card" id="stretchCamCard">
+        <div class="cam-frame" id="stretchCam">
+          <div class="cam-mirror">
+            <video id="stretchVideo" playsinline autoplay muted></video>
+            <img id="stretchImg" alt="">
+            <canvas id="stretchSkel"></canvas>
+          </div>
+          <div class="cam-tag" id="stretchYou"></div>
+          <div class="cam-msg" id="stretchCamMsg"></div>
         </div>
-        <div class="cam-tag" id="stretchYou"></div>
-        <div class="cam-msg" id="stretchCamMsg"></div>
       </div>
     </div>
     <div class="stretch-info">
@@ -357,6 +380,7 @@ function mountStretch() {
         <div class="stretch-row">
           <span class="stretch-time" id="stretchTime"></span>
           <div class="stretch-actions">
+            <button type="button" id="stretchMute"></button>
             <button type="button" id="stretchTimer"></button>
             <button type="button" id="stretchPause"></button>
             <button type="button" id="stretchSkip"></button>
@@ -382,6 +406,7 @@ function mountStretch() {
   $('stretchPause').onclick = e => { e.stopPropagation(); toggleStretchPause(); };
   $('stretchSkip').onclick = e => { e.stopPropagation(); skipStretchMove(); };
   $('stretchTimer').onclick = e => { e.stopPropagation(); enterCoachOnly('stretchCoachOnly'); };
+  $('stretchMute').onclick = e => { e.stopPropagation(); stretch.chime = stretch.chime === false; };
   $('stretchAgain').onclick = e => { e.stopPropagation(); againStretch(); };
   $('stretchRoutines').innerHTML = ['desk', 'standing'].map(id => `<button type="button" data-routine="${id}"></button>`).join('');
   frame.querySelectorAll('[data-routine]').forEach(b => { b.onclick = e => { e.stopPropagation(); setStretchRoutine(b.dataset.routine); }; });
@@ -401,6 +426,27 @@ function renderStretch() {
   if (!stretch.mounted) mountStretch();
   layoutStretch();
 }
+function layoutPip() {
+  const stage = document.getElementById('stretchStage');
+  const card = document.getElementById('stretchCamCard');
+  const video = document.getElementById('stretchVideo');
+  const img = document.getElementById('stretchImg');
+  if (!stage || !card) return;
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (sw < 8 || sh < 8) return;
+  let aspect = 4 / 3;
+  if (video && video.videoWidth > 0 && video.videoHeight > 0) aspect = video.videoWidth / video.videoHeight;
+  else if (img && !img.hidden && img.naturalWidth > 0) aspect = img.naturalWidth / img.naturalHeight;
+  let w = sw * 0.24;
+  let h = w / aspect;
+  const maxH = sh * 0.46;
+  if (h > maxH) { h = maxH; w = Math.min(sw * 0.26, h * aspect); }
+  w = Math.min(sw * 0.26, Math.max(sw * 0.22, w));
+  h = w / aspect;
+  if (h > maxH) h = maxH;
+  card.style.width = Math.round(w) + 'px';
+  card.style.height = Math.round(h) + 'px';
+}
 function layoutStretch() {
   if (!stretch || !stretch.mounted) return;
   sizeVars();
@@ -410,6 +456,7 @@ function layoutStretch() {
   root.classList.toggle('stack', w < 760 || h < 480);
   const name = document.getElementById('stretchName');
   if (name) name.style.fontSize = Math.max(18, Math.min(28, Math.min(w, h) * 0.04)) + 'px';
+  layoutPip();
 }
 
 function toggleStretchPause() {
@@ -429,6 +476,7 @@ function againStretch() {
   stretch.recorded = false;
   stretch.paused = false;
   stretch.introLeft = stretch.introMs;
+  stretch.poseClock = 0;
   stretch.matched = false;
 }
 function advanceStretch(skipped) {
@@ -452,18 +500,22 @@ function advanceStretch(skipped) {
   stretch.progress = 0;
   stretch.phase = 'intro';
   stretch.introLeft = stretch.introMs;
+  stretch.poseClock = 0;
   stretch.matched = false;
   stretch.seen = false;
+}
+function chimeEnabled() {
+  return !!(stretch && !stretch.silent && stretch.chime !== false);
 }
 function finishStretchHold() {
   if (!stretch || stretch.phase !== 'hold') return;
   stretch.phase = 'celebrate';
-  stretch.celebrateLeft = stretch.celebrateMs;
+  stretch.celebrateLeft = stretch.celebrateMs || 1200;
   stretch.progress = 1;
-  playStretchDing();
+  playBingo();
 }
 function playStretchDing() {
-  if (!stretch || stretch.silent) return;
+  if (!chimeEnabled()) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -474,7 +526,7 @@ function playStretchDing() {
     const g = ctx.createGain();
     g.connect(ctx.destination);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.055, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
     [784, 1175].forEach((freq, i) => {
       const o = ctx.createOscillator();
@@ -503,6 +555,7 @@ function stretchLoop(ts) {
   } else if (stretch.mode !== 'tracking') {
     stretch.matched = false;
   }
+  if (!stretch.paused) stretch.poseClock = (stretch.poseClock || 0) + dt;
   if (!stretch.paused && move) {
     if (stretch.phase === 'intro') {
       stretch.introLeft -= dt;
@@ -522,47 +575,82 @@ function stretchLoop(ts) {
   paintStretch();
   stretch.raf = requestAnimationFrame(stretchLoop);
 }
+function introPoseMix(ms) {
+  const fadeIn = 1200, hold = 700, fadeOut = 480, loop = fadeIn + hold + fadeOut;
+  const t = ((ms % loop) + loop) % loop;
+  const ease = x => x * x * (3 - 2 * x);
+  if (t < fadeIn) return ease(t / fadeIn);
+  if (t < fadeIn + hold) return 1;
+  return 1 - ease((t - fadeIn - hold) / fadeOut);
+}
+function preloadClip(moveId) {
+  if (!stretch || stretch.clips === false || !window.HitallPose || !HitallPose.coachClipUrl) return;
+  const url = HitallPose.coachClipUrl(moveId);
+  if (!url || stretch.videoMiss[url] || stretch.preloads[url]) return;
+  const v = document.createElement('video');
+  v.muted = true;
+  v.preload = 'auto';
+  v.playsInline = true;
+  v.onerror = () => { stretch.videoMiss[url] = true; };
+  v.src = url;
+  stretch.preloads[url] = v;
+}
 function showCoachPhoto() {
   if (!stretch || !window.HitallPose) return;
   const photos = HitallPose.COACH_PHOTOS || {};
   const mirrorMap = HitallPose.COACH_PHOTO_MIRROR || {};
-  let id = 'neutral';
-  if (stretch.phase === 'hold') {
-    const move = currentMove();
-    if (move && photos[move.id]) id = move.id;
+  const neutral = document.getElementById('coachNeutral');
+  const pose = document.getElementById('coachPose');
+  const clip = document.getElementById('coachClip');
+  if (!neutral || !pose) return;
+  if (neutral.getAttribute('src') !== photos.neutral) neutral.src = photos.neutral || '';
+  const move = currentMove();
+  const moveId = move ? move.id : '';
+  if (moveId && moveId !== stretch.preloadFor) {
+    stretch.preloadFor = moveId;
+    const ids = routineIds();
+    const next = ids[stretch.index + 1];
+    if (next) preloadClip(next);
+    preloadClip(moveId);
   }
-  const src = photos[id] || photos.neutral;
-  if (!src) return;
-  const mirror = !!mirrorMap[id];
-  const key = src + (mirror ? '#mirror' : '');
-  const a = document.getElementById('coachA');
-  const b = document.getElementById('coachB');
-  if (!a || !b) return;
-  const breathe = stretch.phase === 'hold' && !reduceMotion;
-  if (stretch.photoKey === key) {
-    const front = a.classList.contains('show') ? a : b;
-    front.classList.toggle('breathe', breathe);
-    return;
-  }
-  stretch.photoKey = key;
-  const front = a.classList.contains('show') ? a : (b.classList.contains('show') ? b : null);
-  const back = front === a ? b : a;
-  back.classList.toggle('mirror', mirror);
-  back.classList.toggle('breathe', breathe);
-  const reveal = () => {
-    back.classList.add('show');
-    if (front && front !== back) {
-      front.classList.remove('show');
-      front.classList.remove('breathe');
+  const still = (moveId && photos[moveId]) || photos.neutral;
+  const mirror = !!(moveId && mirrorMap[moveId]);
+  const wantClip = stretch.phase !== 'done' && moveId && stretch.clips !== false && HitallPose.coachClipUrl && !stretch.videoMiss[HitallPose.coachClipUrl(moveId)];
+  let clipOn = false;
+  if (wantClip && clip) {
+    const url = HitallPose.coachClipUrl(moveId);
+    if (clip.dataset.url !== url) {
+      clip.dataset.url = url;
+      clip.onerror = () => {
+        if (!stretch) return;
+        stretch.videoMiss[url] = true;
+        clip.classList.remove('on');
+        clip.dataset.url = '';
+      };
+      clip.src = url;
+      const play = clip.play();
+      if (play && play.catch) play.catch(() => {});
     }
-  };
-  if (back.getAttribute('src') !== src) {
-    back.onload = () => { if (stretch && stretch.photoKey === key) reveal(); };
-    back.src = src;
-    if (back.complete && back.naturalWidth) reveal();
-  } else {
-    reveal();
+    clip.classList.toggle('mirror', mirror);
+    if (clip.dataset.url === url && !stretch.videoMiss[url]) {
+      clip.classList.add('on');
+      clipOn = true;
+    }
+  } else if (clip) {
+    clip.classList.remove('on');
   }
+  if (pose.getAttribute('src') !== still) pose.src = still || '';
+  pose.classList.toggle('mirror', mirror && !clipOn);
+  if (clip) clip.classList.toggle('mirror', mirror && clipOn);
+  const breathe = stretch.phase === 'hold' && !clipOn && !reduceMotion;
+  pose.classList.toggle('breathe', breathe);
+  pose.style.transition = stretch.phase === 'intro' ? 'none' : '';
+  let mix = 0;
+  if (clipOn) mix = 0;
+  else if (stretch.phase === 'hold' || stretch.phase === 'celebrate') mix = 1;
+  else if (stretch.phase === 'intro' && moveId && !reduceMotion) mix = introPoseMix(stretch.poseClock || 0);
+  else mix = 0;
+  pose.style.opacity = String(mix);
 }
 
 function feedbackKey() {
@@ -595,9 +683,10 @@ function paintStretch() {
   $('stretchCredit').textContent = L('stretchCredit');
   $('stretchMove').hidden = done;
   $('stretchDone').hidden = !done;
-  const toast = $('stretchToast');
-  toast.hidden = stretch.phase !== 'celebrate';
-  toast.textContent = L('stretchNice');
+  const bingo = $('stretchBingo');
+  if (bingo && stretch.phase !== 'celebrate') bingo.hidden = true;
+  const mute = $('stretchMute');
+  if (mute) mute.textContent = chimeEnabled() ? L('stretchChime') : L('stretchMuted');
   if (done) {
     $('stretchDoneTitle').textContent = L('stretchDoneTitle');
     $('stretchDoneBody').textContent = L('stretchDoneBody');
@@ -629,7 +718,79 @@ function paintStretch() {
   const video = $('stretchVideo');
   const img = $('stretchImg');
   if (stretch.studioPreview) { video.hidden = true; img.hidden = true; }
+  layoutPip();
   drawSkeleton($('stretchSkel'), video, img);
+}
+function playBingo() {
+  const layer = document.getElementById('stretchBingo');
+  const sub = document.getElementById('bingoSub');
+  const word = document.getElementById('bingoWord');
+  if (word) word.textContent = L('stretchBingo');
+  if (sub) sub.textContent = L('stretchNice');
+  if (layer) {
+    layer.hidden = false;
+    layer.classList.remove('go');
+    void layer.offsetWidth;
+    layer.classList.add('go');
+  }
+  const pip = document.getElementById('stretchCam');
+  if (pip) {
+    pip.classList.remove('perfect');
+    void pip.offsetWidth;
+    pip.classList.add('perfect');
+  }
+  burstConfetti(document.getElementById('bingoBits'));
+  playStretchDing();
+}
+function burstConfetti(canvas) {
+  if (!canvas || reduceMotion) return;
+  const stage = document.getElementById('stretchStage');
+  if (!stage) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (w < 8 || h < 8) return;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const colors = ['#F8F1DE', '#F3D48A', '#E2B657', '#C9963A', '#FFF6D8'];
+  const cx = w * 0.5, cy = h * 0.46;
+  const bits = [];
+  for (let i = 0; i < 72; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 90 + Math.random() * 260;
+    bits.push({
+      x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 50,
+      g: 380 + Math.random() * 220, s: 3 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
+      c: colors[i % colors.length],
+    });
+  }
+  let prev = performance.now();
+  const t0 = prev;
+  function frame(now) {
+    if (!stretch || stretch.phase !== 'celebrate') { ctx.clearRect(0, 0, w, h); return; }
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+    ctx.clearRect(0, 0, w, h);
+    const life = 1 - Math.min(1, (now - t0) / 1200);
+    for (let i = 0; i < bits.length; i++) {
+      const b = bits[i];
+      b.vy += b.g * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.r += b.vr * dt;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.r);
+      ctx.globalAlpha = Math.max(0, life);
+      ctx.fillStyle = b.c;
+      ctx.fillRect(-b.s / 2, -b.s * 0.32, b.s, b.s * 0.64);
+      ctx.restore();
+    }
+    if (now - t0 < 1200) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }
 function fitCanvas(canvas) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -641,8 +802,8 @@ function fitCanvas(canvas) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx: ctx, w: w, h: h };
 }
-function coverBox(srcW, srcH, dstW, dstH) {
-  const s = Math.max(dstW / srcW, dstH / srcH);
+function containBox(srcW, srcH, dstW, dstH) {
+  const s = Math.min(dstW / srcW, dstH / srcH);
   const w = srcW * s, h = srcH * s;
   return { x: (dstW - w) / 2, y: (dstH - h) / 2, w: w, h: h };
 }
@@ -656,11 +817,11 @@ function drawSkeleton(canvas, video, img) {
   if (stretch && stretch.studioPreview) {
     ctx.fillStyle = '#120E0A';
     ctx.fillRect(0, 0, w, h);
-    frame = coverBox(3, 4, w, h);
+    frame = containBox(3, 4, w, h);
   } else if (img && !img.hidden && img.naturalWidth) {
-    frame = coverBox(img.naturalWidth, img.naturalHeight, w, h);
+    frame = containBox(img.naturalWidth, img.naturalHeight, w, h);
   } else if (video && video.videoWidth) {
-    frame = coverBox(video.videoWidth, video.videoHeight, w, h);
+    frame = containBox(video.videoWidth, video.videoHeight, w, h);
   }
   if (!lm || !frame) return;
   function xy(name) {

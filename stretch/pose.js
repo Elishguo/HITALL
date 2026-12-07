@@ -220,7 +220,14 @@
   const COACH_PHOTO_MIRROR = { neckDiagR: true };
 
   const INTRO_MS = 800;
-  const CELEBRATE_MS = 500;
+  const CELEBRATE_MS = 1200;
+
+  /* stretch/coach/01-neck-tilt-left.jpg -> stretch/coach/video/01-neck-tilt-left.mp4 */
+  function coachClipUrl(moveId) {
+    const photo = COACH_PHOTOS[moveId];
+    if (!photo) return '';
+    return photo.replace(/\/([^/]+)\.jpg$/, '/video/$1.mp4');
+  }
 
   function dist(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -644,6 +651,7 @@
     STRETCH_MOVES: STRETCH_MOVES,
     COACH_PHOTOS: COACH_PHOTOS,
     COACH_PHOTO_MIRROR: COACH_PHOTO_MIRROR,
+    coachClipUrl: coachClipUrl,
     SAMPLE_POSES: SAMPLE_POSES,
     POSE_FEEDBACK_KEYS: POSE_FEEDBACK_KEYS,
     INTRO_MS: INTRO_MS,

@@ -86,7 +86,7 @@ await page.click('#fBack');
 await page.waitForSelector('#tbStretch');
 
 await page.evaluate(() => {
-  HitallStretchUI.tune({ holdScale: 0.22, introMs: 40, celebrateMs: 90, studioPreview: true, silent: true });
+  HitallStretchUI.tune({ holdScale: 0.22, introMs: 40, celebrateMs: 90, studioPreview: true, silent: true, clips: false });
   HitallStretchUI.open();
 });
 await page.waitForFunction(() => {
@@ -99,6 +99,22 @@ await page.waitForFunction(() => {
   return v && v.videoWidth > 0;
 }, { timeout: 8000 });
 const videoWidth = await page.evaluate(() => document.getElementById('stretchVideo').videoWidth);
+const layout = await page.evaluate(() => {
+  const stage = document.getElementById('stretchStage');
+  const cam = document.querySelector('.cam-card');
+  const vid = document.getElementById('stretchVideo');
+  const bingo = document.getElementById('bingoWord');
+  return {
+    inside: !!(stage && cam && stage.contains(cam)),
+    fit: getComputedStyle(vid).objectFit,
+    pip: getComputedStyle(cam).position,
+    bingo: bingo && bingo.textContent,
+  };
+});
+if (!layout.inside) fail('camera is not overlaid on the coach panel');
+if (layout.fit !== 'contain') fail('camera object-fit is ' + layout.fit);
+if (layout.pip !== 'absolute') fail('camera position is ' + layout.pip);
+if (layout.bingo !== 'BINGO!') fail('bingo word ' + layout.bingo);
 
 await page.evaluate(() => {
   window.__hitallPoseFrame({ landmarks: HitallPose.SAMPLE_POSES.neutral });
@@ -171,7 +187,7 @@ await page.evaluate(() => {
   };
   // Leave timer mode by reopening so the rest of the routine is pose-matched.
   HitallStretchUI.close();
-  HitallStretchUI.tune({ holdScale: 0.004, introMs: 15, celebrateMs: 20, studioPreview: true, silent: true });
+  HitallStretchUI.tune({ holdScale: 0.004, introMs: 15, celebrateMs: 20, studioPreview: true, silent: true, clips: false });
   HitallStretchUI.open();
   window.__stretchPump = setInterval(pump, 20);
 });
